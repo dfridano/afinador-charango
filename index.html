@@ -573,7 +573,7 @@ $('pGo').addEventListener('click',()=>{if(cfg.chords.length>=2)startPractice()})
 $('pStop').addEventListener('click',stopPractice);
 
 // sin service worker: se borran los que hayan quedado de versiones viejas
-try{navigator.serviceWorker?.getRegistrations().then(rs=>rs.forEach(r=>r.unregister()));caches?.keys().then(ks=>ks.forEach(k=>caches.delete(k)))}catch(e){}
+try{navigator.serviceWorker?.getRegistrations().then(rs=>rs.forEach(r=>r.unregister())).catch(()=>{});caches?.keys().then(ks=>ks.forEach(k=>caches.delete(k))).catch(()=>{})}catch(e){}
 }
 </script>
 </body>
