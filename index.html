@@ -42,6 +42,9 @@ body.ok{background:#0c3a22}
 #start{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:24px;text-align:center;z-index:5}
 #start button{background:var(--ok);color:#06200f;border:0;border-radius:20px;font:800 34px/1 inherit;font-family:inherit;padding:28px 40px}
 #start p{font-size:20px;color:var(--dim);max-width:24em}
+#tol{display:flex;gap:8px;align-items:center;justify-content:center;color:var(--dim);font-size:16px}
+#tol button{background:var(--card);color:var(--ink);border:2px solid transparent;border-radius:10px;font:inherit;font-size:17px;padding:10px 14px}
+#tol button.sel{border-color:var(--ok)}
 #err{color:var(--high);font-size:18px}
 </style>
 </head>
@@ -66,6 +69,9 @@ body.ok{background:#0c3a22}
 
 <div id="meter"><div class="c"></div><div class="mid"></div><div id="needle"></div></div>
 <div id="lbl"><span>▼ grave</span><span>agudo ▲</span></div>
+<div id="tol"><span>Tolerancia:</span>
+ <button data-t="3">Fina</button><button data-t="7">Normal</button><button data-t="12">Fácil</button>
+</div>
 
 <script>
 {
@@ -77,7 +83,12 @@ const COURSES=[
  {n:4,name:'Do',notes:[{l:'C5',f:523.25}]},
  {n:5,name:'Sol',notes:[{l:'G4',f:392.00}]}
 ];
-const TOL=5; // cents para considerar afinado
+let TOL=7; // cents (±) para considerar afinado
+try{TOL=+localStorage.getItem('tol')||7}catch(e){}
+const tolEl=document.getElementById('tol');
+const markTol=()=>{for(const b of tolEl.querySelectorAll('button'))b.classList.toggle('sel',+b.dataset.t===TOL)};
+markTol();
+tolEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;TOL=+b.dataset.t;markTol();try{localStorage.setItem('tol',TOL)}catch(e){}});
 let locked=null;
 const $=id=>document.getElementById(id);
 const sEl=$('strings');
@@ -119,7 +130,7 @@ function yin(buf,sr){
  return {f:sr/(tau+shift),q:1-b};
 }
 
-let ctx,an,buf,hist=[],lastSeen=0,okSince=0;
+let ctx,an,buf,hist=[],odd=0,lastSeen=0,okSince=0,isOk=false,disp=0,rmsAvg=0,onset=0,curNote=null;
 async function start(){
  try{
   const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
@@ -139,45 +150,60 @@ $('go').addEventListener('click',start);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){ctx?.resume();navigator.wakeLock?.request('screen').catch(()=>{})}});
 
 function show(r,f){
- const d=r.d,abs=Math.abs(d),ok=abs<=TOL,now=performance.now();
- if(ok){if(!okSince)okSince=now}else okSince=0;
- const good=ok&&now-okSince>250;
- const col=good?'var(--ok)':(d<0?'var(--low)':'var(--high)');
+ const d=r.d,abs=Math.abs(d),now=performance.now();
+ // histéresis: entra en verde con ±TOL sostenido, sale recién con ±(TOL+5)
+ if(isOk){if(abs>TOL+5){isOk=false;okSince=0}}
+ else if(abs<=TOL){if(!okSince)okSince=now;if(now-okSince>300)isOk=true}
+ else okSince=0;
+ const near=abs<=TOL+8;
+ const col=isOk?'var(--ok)':(d<0?'var(--low)':'var(--high)');
  $('cuerda').textContent=`Cuerda ${r.c.n}`+(r.c.n===3?(r.nt.l==='E4'?' · grave':' · aguda'):'');
  $('nota').textContent=r.c.name;$('nota').style.color=col;
- $('arrow').textContent=good?'✓':(d<0?'▲':'▼');$('arrow').style.color=col;
- $('accion').textContent=good?'¡AFINADA!':(ok?'casi…':(d<0?'SUBÍ (apretá)':'BAJÁ (aflojá)'));
+ $('arrow').textContent=isOk?'✓':(d<0?'▲':'▼');$('arrow').style.color=col;
+ $('accion').textContent=isOk?'¡AFINADA!':(near?(d<0?'casi… subí un poquito':'casi… bajá un poquito'):(d<0?'SUBÍ (apretá)':'BAJÁ (aflojá)'));
  $('accion').style.color=col;
  $('hz').innerHTML=`${f.toFixed(1)} Hz<small>objetivo ${r.nt.f.toFixed(1)} Hz · ${d>0?'+':''}${Math.round(d)} cents</small>`;
- const pos=50+Math.max(-50,Math.min(50,d));
+ const pos=50+Math.max(-50,Math.min(50,isOk?d*0.3:d));
  const n=$('needle');n.style.left=pos+'%';n.style.background=col;
- document.body.classList.toggle('ok',good);
+ document.body.classList.toggle('ok',isOk);
  for(const x of sEl.children)x.classList.toggle('on',+x.dataset.n===r.c.n);
 }
 function idle(){
- okSince=0;document.body.classList.remove('ok');
+ okSince=0;isOk=false;disp=0;curNote=null;document.body.classList.remove('ok');
  $('arrow').textContent='';$('accion').textContent='';
  $('nota').style.color='var(--dim)';
  $('needle').style.background='var(--dim)';
 }
+const median=a=>{const b=[...a].sort((x,y)=>x-y);return b[b.length>>1]};
 function loop(){
  an.getFloatTimeDomainData(buf);
  let rms=0;for(let i=0;i<buf.length;i++)rms+=buf[i]*buf[i];rms=Math.sqrt(rms/buf.length);
  const now=performance.now();
- if(rms>0.006){
+ // ataque nuevo (golpe de púa/dedo): la cuerda suena más aguda en los primeros instantes
+ if(rms>0.01&&rms>rmsAvg*2.2){onset=now;hist=[];odd=0}
+ rmsAvg=rmsAvg*0.9+rms*0.1;
+ if(rms>0.004&&now-onset>180){
   const p=yin(buf,ctx.sampleRate);
-  if(p&&p.q>0.8&&p.f>250&&p.f<1000){
-   const m=hist.length?[...hist].sort((a,b)=>a-b)[hist.length>>1]:p.f;
-   if(Math.abs(cents(p.f,m))>80)hist=[];
-   hist.push(p.f);if(hist.length>5)hist.shift();
-   const f=[...hist].sort((a,b)=>a-b)[hist.length>>1];
-   const r=pick(f);
-   if(r&&Math.abs(r.d)<300){show(r,f);lastSeen=now}
+  if(p&&p.q>0.85&&p.f>250&&p.f<1000){
+   if(hist.length&&Math.abs(cents(p.f,median(hist)))>60){
+    // lectura muy distinta: solo cambia de nota si se repite varias veces
+    if(++odd>=4){hist=[];odd=0}
+   }else odd=0;
+   if(!odd){
+    hist.push(p.f);if(hist.length>30)hist.shift(); // ~0,5 s de lecturas
+    if(hist.length>=6){
+     const m=median(hist);
+     if(!disp||Math.abs(cents(m,disp))>40)disp=m;else disp+=0.2*(m-disp);
+     const r=pick(disp);
+     if(r&&Math.abs(r.d)<300){show(r,disp);lastSeen=now}
+    }
+   }
   }
  }
- if(lastSeen&&now-lastSeen>1200){idle();lastSeen=0;hist=[]}
+ if(lastSeen&&now-lastSeen>1500){idle();lastSeen=0;hist=[]}
  requestAnimationFrame(loop);
 }
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
 </body>
