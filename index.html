@@ -103,6 +103,7 @@ button{font:inherit;color:var(--ink);cursor:pointer}
  <button id="go">Empezar</button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
+ <p style="font-size:14px;color:var(--dim)">versión 5</p>
 </div>
 
 <div id="mode">
@@ -550,7 +551,7 @@ function stopPractice(){
 $('pGo').addEventListener('click',()=>{if(cfg.chords.length>=2)startPractice()});
 $('pStop').addEventListener('click',stopPractice);
 
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
 }
 </script>
 </body>
