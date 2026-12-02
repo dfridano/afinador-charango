@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Afinador Charango</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Charango">
+<meta name="theme-color" content="#14110f">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<style>
+:root{--bg:#14110f;--ink:#f4efe6;--dim:#8a8178;--ok:#3ddc84;--low:#ffb020;--high:#ff5a4e;--card:#221d19}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:-apple-system,system-ui,Roboto,sans-serif;
+ padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 12px);
+ display:flex;flex-direction:column;gap:14px;user-select:none;-webkit-user-select:none;transition:background .25s}
+body.ok{background:#0c3a22}
+#strings{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.s{background:var(--card);border:3px solid transparent;border-radius:14px;color:var(--ink);padding:10px 0;font:inherit;text-align:center}
+.s b{display:block;font-size:30px;line-height:1}
+.s span{font-size:15px;color:var(--dim)}
+.s.on{border-color:var(--ink)}
+.s.lock{border-color:var(--low);background:#3a2a10}
+#hint{text-align:center;color:var(--dim);font-size:16px;min-height:20px}
+#main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center}
+#cuerda{font-size:28px;color:var(--dim)}
+#nota{font-size:min(30vw,150px);font-weight:800;line-height:1}
+#arrow{font-size:min(30vw,140px);line-height:1;height:1em;font-weight:900}
+#accion{font-size:clamp(30px,9vw,44px);font-weight:800;min-height:1.2em}
+#hz{font-size:clamp(28px,8vw,40px);font-variant-numeric:tabular-nums}
+#hz small{font-size:.55em;color:var(--dim);display:block}
+#meter{position:relative;width:100%;height:46px;background:var(--card);border-radius:12px;overflow:hidden}
+#meter .c{position:absolute;left:calc(50% - 22px);width:44px;top:0;bottom:0;background:#1f4a32}
+#meter .mid{position:absolute;left:50%;top:0;bottom:0;width:3px;margin-left:-1.5px;background:var(--ok)}
+#needle{position:absolute;top:4px;bottom:4px;width:12px;margin-left:-6px;border-radius:6px;background:var(--ink);left:50%;transition:left .08s linear}
+#lbl{display:flex;justify-content:space-between;color:var(--dim);font-size:16px;margin-top:-6px}
+#start{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:24px;text-align:center;z-index:5}
+#start button{background:var(--ok);color:#06200f;border:0;border-radius:20px;font:800 34px/1 inherit;font-family:inherit;padding:28px 40px}
+#start p{font-size:20px;color:var(--dim);max-width:24em}
+#err{color:var(--high);font-size:18px}
+</style>
+</head>
+<body>
+<div id="start">
+ <h1 style="font-size:40px">Afinador de charango</h1>
+ <button id="go">Empezar</button>
+ <p>Tocá una cuerda: la app reconoce sola cuál es y te dice si subir o bajar.</p>
+ <p id="err"></p>
+</div>
+
+<div id="strings"></div>
+<div id="hint">Tocá un número para fijar esa cuerda</div>
+
+<div id="main">
+ <div id="cuerda">Tocá una cuerda</div>
+ <div id="nota">–</div>
+ <div id="arrow"></div>
+ <div id="accion"></div>
+ <div id="hz">– Hz<small>&nbsp;</small></div>
+</div>
+
+<div id="meter"><div class="c"></div><div class="mid"></div><div id="needle"></div></div>
+<div id="lbl"><span>▼ grave</span><span>agudo ▲</span></div>
+
+<script>
+{
+// Afinación estándar: 1ª = la más aguda (abajo)
+const COURSES=[
+ {n:1,name:'Mi',notes:[{l:'E5',f:659.26}]},
+ {n:2,name:'La',notes:[{l:'A4',f:440.00}]},
+ {n:3,name:'Mi',notes:[{l:'E5',f:659.26},{l:'E4',f:329.63}]},
+ {n:4,name:'Do',notes:[{l:'C5',f:523.25}]},
+ {n:5,name:'Sol',notes:[{l:'G4',f:392.00}]}
+];
+const TOL=5; // cents para considerar afinado
+let locked=null;
+const $=id=>document.getElementById(id);
+const sEl=$('strings');
+sEl.innerHTML=COURSES.map(c=>`<button class="s" data-n="${c.n}"><b>${c.n}</b><span>${c.name}</span></button>`).join('');
+sEl.addEventListener('click',e=>{
+ const b=e.target.closest('.s');if(!b)return;
+ const n=+b.dataset.n;locked=(locked===n)?null:n;
+ for(const x of sEl.children)x.classList.toggle('lock',+x.dataset.n===locked);
+ $('hint').textContent=locked?`Cuerda ${locked} fijada · tocá de nuevo para automático`:'Tocá un número para fijar esa cuerda';
+});
+
+const cents=(f,r)=>1200*Math.log2(f/r);
+function pick(f){
+ let best=null;
+ for(const c of COURSES){
+  if(locked&&c.n!==locked)continue;
+  for(const nt of c.notes){
+   const d=cents(f,nt.f);
+   // en la 3ª y la 1ª suena el mismo Mi agudo: preferir la 1ª salvo que esté fijada la 3ª
+   if(!best||Math.abs(d)<Math.abs(best.d)-0.01)best={c,nt,d};
+  }
+ }
+ return best;
+}
+
+function yin(buf,sr){
+ const W=buf.length>>1,minT=Math.floor(sr/1000),maxT=Math.min(W-1,Math.ceil(sr/250));
+ const d=new Float32Array(maxT+1);
+ for(let t=1;t<=maxT;t++){let s=0;for(let i=0;i<W;i++){const x=buf[i]-buf[i+t];s+=x*x}d[t]=s}
+ let run=0;d[0]=1;
+ for(let t=1;t<=maxT;t++){run+=d[t];d[t]=run?d[t]*t/run:1}
+ let tau=-1;
+ for(let t=minT;t<=maxT;t++){
+  if(d[t]<0.15){while(t+1<=maxT&&d[t+1]<d[t])t++;tau=t;break}
+ }
+ if(tau<0)return null;
+ const a=d[tau-1]??d[tau],b=d[tau],c=d[tau+1]??d[tau];
+ const den=a+c-2*b;const shift=den?(a-c)/(2*den):0;
+ return {f:sr/(tau+shift),q:1-b};
+}
+
+let ctx,an,buf,hist=[],lastSeen=0,okSince=0;
+async function start(){
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  ctx=new (window.AudioContext||window.webkitAudioContext)();
+  await ctx.resume();
+  const src=ctx.createMediaStreamSource(stream);
+  an=ctx.createAnalyser();an.fftSize=4096;
+  src.connect(an);buf=new Float32Array(an.fftSize);
+  $('start').style.display='none';
+  try{await navigator.wakeLock?.request('screen')}catch(e){}
+  loop();
+ }catch(e){
+  $('err').textContent='No pude usar el micrófono. Revisá el permiso de micrófono para esta página en Ajustes.';
+ }
+}
+$('go').addEventListener('click',start);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){ctx?.resume();navigator.wakeLock?.request('screen').catch(()=>{})}});
+
+function show(r,f){
+ const d=r.d,abs=Math.abs(d),ok=abs<=TOL,now=performance.now();
+ if(ok){if(!okSince)okSince=now}else okSince=0;
+ const good=ok&&now-okSince>250;
+ const col=good?'var(--ok)':(d<0?'var(--low)':'var(--high)');
+ $('cuerda').textContent=`Cuerda ${r.c.n}`+(r.c.n===3?(r.nt.l==='E4'?' · grave':' · aguda'):'');
+ $('nota').textContent=r.c.name;$('nota').style.color=col;
+ $('arrow').textContent=good?'✓':(d<0?'▲':'▼');$('arrow').style.color=col;
+ $('accion').textContent=good?'¡AFINADA!':(ok?'casi…':(d<0?'SUBÍ (apretá)':'BAJÁ (aflojá)'));
+ $('accion').style.color=col;
+ $('hz').innerHTML=`${f.toFixed(1)} Hz<small>objetivo ${r.nt.f.toFixed(1)} Hz · ${d>0?'+':''}${Math.round(d)} cents</small>`;
+ const pos=50+Math.max(-50,Math.min(50,d));
+ const n=$('needle');n.style.left=pos+'%';n.style.background=col;
+ document.body.classList.toggle('ok',good);
+ for(const x of sEl.children)x.classList.toggle('on',+x.dataset.n===r.c.n);
+}
+function idle(){
+ okSince=0;document.body.classList.remove('ok');
+ $('arrow').textContent='';$('accion').textContent='';
+ $('nota').style.color='var(--dim)';
+ $('needle').style.background='var(--dim)';
+}
+function loop(){
+ an.getFloatTimeDomainData(buf);
+ let rms=0;for(let i=0;i<buf.length;i++)rms+=buf[i]*buf[i];rms=Math.sqrt(rms/buf.length);
+ const now=performance.now();
+ if(rms>0.006){
+  const p=yin(buf,ctx.sampleRate);
+  if(p&&p.q>0.8&&p.f>250&&p.f<1000){
+   const m=hist.length?[...hist].sort((a,b)=>a-b)[hist.length>>1]:p.f;
+   if(Math.abs(cents(p.f,m))>80)hist=[];
+   hist.push(p.f);if(hist.length>5)hist.shift();
+   const f=[...hist].sort((a,b)=>a-b)[hist.length>>1];
+   const r=pick(f);
+   if(r&&Math.abs(r.d)<300){show(r,f);lastSeen=now}
+  }
+ }
+ if(lastSeen&&now-lastSeen>1200){idle();lastSeen=0;hist=[]}
+ requestAnimationFrame(loop);
+}
+}
+</script>
+</body>
+</html>
