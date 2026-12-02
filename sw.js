@@ -1,9 +1,7 @@
-// v5: siempre busca la versión nueva en internet; la copia guardada es solo para cuando no hay conexión
-const C='charango-v5',F=['./','index.html','icon.png','manifest.json'];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(u=>new Request(u,{cache:'reload'})))).catch(()=>{}));self.skipWaiting()});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
-self.addEventListener('fetch',e=>{
- if(e.request.method!=='GET')return;
- e.respondWith(fetch(e.request,{cache:'no-store'}).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r})
-  .catch(()=>caches.match(e.request,{ignoreSearch:true}).then(r=>r||caches.match('index.html'))));
-});
+// Este service worker se borra a sí mismo y recarga la página, para sacar copias viejas del teléfono.
+self.addEventListener('install',()=>self.skipWaiting());
+self.addEventListener('activate',e=>{e.waitUntil((async()=>{
+ for(const k of await caches.keys())await caches.delete(k);
+ await self.registration.unregister();
+ for(const c of await self.clients.matchAll({type:'window'}))c.navigate(c.url);
+})())});

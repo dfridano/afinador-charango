@@ -103,7 +103,7 @@ button{font:inherit;color:var(--ink);cursor:pointer}
  <button id="go">Empezar</button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 5</p>
+ <p style="font-size:14px;color:var(--dim)">versión 6</p>
 </div>
 
 <div id="mode">
@@ -314,39 +314,58 @@ function bestChord(ch){
 /* ---------- micrófono ---------- */
 let ctx=null,stream=null,an=null,buf=null,fbuf=null,running=false,raf=0;
 let hist=[],odd=0,lastSeen=0,okSince=0,isOk=false,disp=0,rmsAvg=0,onset=0,cand=null,candN=0,shown=null;
+let starting=0,micSrc=null;
+function getCtx(){
+ // un solo AudioContext para toda la sesión, creado al tocar un botón (iOS lo exige)
+ if(!ctx||ctx.state==='closed'){ctx=new (window.AudioContext||window.webkitAudioContext)();
+  an=ctx.createAnalyser();an.fftSize=8192;an.smoothingTimeConstant=0;
+  buf=new Float32Array(an.fftSize);fbuf=new Float32Array(an.frequencyBinCount)}
+ if(ctx.state!=='running')ctx.resume().catch(()=>{});
+ return ctx;
+}
+const micLive=()=>stream&&stream.getAudioTracks().some(t=>t.readyState==='live');
 async function start(){
  if(!needsMic()){$('start').style.display='none';return}
- $('err').textContent='';
+ if(starting)return;
+ starting=1;$('err').textContent='';
  try{
-  stopAudio();
-  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-  if(!needsMic()){stopAudio();return}
-  ctx=new (window.AudioContext||window.webkitAudioContext)();
-  await ctx.resume();
-  const src=ctx.createMediaStreamSource(stream);
-  an=ctx.createAnalyser();an.fftSize=8192;an.smoothingTimeConstant=0;
-  src.connect(an);buf=new Float32Array(an.fftSize);fbuf=new Float32Array(an.frequencyBinCount);
-  for(const t of stream.getAudioTracks())t.onended=()=>{if(!document.hidden&&needsMic())showStart('Se cortó el micrófono. Tocá para continuar.')};
-  $('start').style.display='none';
-  wake();
+  getCtx();
+  if(!micLive()){
+   stopMic();
+   stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+   micSrc=ctx.createMediaStreamSource(stream);micSrc.connect(an);
+  }
+  if(!needsMic()){stopMic();return}
+  $('start').style.display='none';wake();
   running=true;cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);
  }catch(e){showStart('No pude usar el micrófono. Tocá para intentar de nuevo, o revisá el permiso de micrófono en Ajustes.')}
+ finally{starting=0}
 }
-function stopAudio(){
- running=false;cancelAnimationFrame(raf);
- try{stream?.getTracks().forEach(t=>{t.onended=null;t.stop()})}catch(e){}
- try{ctx?.close()}catch(e){}
- stream=null;ctx=null;an=null;
+function stopMic(){
+ try{micSrc?.disconnect()}catch(e){}
+ try{stream?.getTracks().forEach(t=>t.stop())}catch(e){}
+ stream=null;micSrc=null;
 }
+function stopAudio(){running=false;cancelAnimationFrame(raf);stopMic()}
 function showStart(msg){stopAudio();$('go').textContent='Continuar';$('err').textContent=msg||'';$('start').style.display='flex'}
 function wake(){try{navigator.wakeLock?.request('screen').catch(()=>{})}catch(e){}}
 $('go').addEventListener('click',()=>{unlockPlay();if(needsMic())start();else{$('start').style.display='none';wake()}});
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden){stopAudio();stopPractice();idle()}
- else if($('start').style.display==='none'){if(needsMic())start();else wake()}
+ if(document.hidden){stopPractice();idle();return}
+ if($('start').style.display!=='none')return;
+ wake();
+ if(needsMic())setTimeout(checkMic,300);
 });
-window.addEventListener('pageshow',e=>{if(e.persisted&&needsMic())start()});
-document.addEventListener('touchend',()=>{if(ctx&&ctx.state!=='running')ctx.resume().catch(()=>{})});
+window.addEventListener('pageshow',e=>{if(e.persisted&&needsMic())setTimeout(checkMic,300)});
+// al volver de otra app: si el micrófono murió se reinicia; si el audio quedó pausado se reanuda
+function checkMic(){
+ if(!needsMic()||document.hidden||starting)return;
+ if(!micLive()){start();return}
+ if(ctx&&ctx.state!=='running')ctx.resume().catch(()=>{});
+ if(!running){running=true;cancelAnimationFrame(raf);raf=requestAnimationFrame(loop)}
+}
+setInterval(()=>{if(running)checkMic()},3000);
+document.addEventListener('touchend',()=>{if(ctx&&ctx.state!=='running')ctx.resume().catch(()=>{});if(pctx&&pctx.state!=='running')pctx.resume().catch(()=>{})});
 
 function show(r,f){
  const d=r.d,abs=Math.abs(d),now=performance.now();
@@ -410,6 +429,8 @@ function chordStep(now,rms){
 }
 function loop(){
  if(!running||!an)return;
+ if(ctx.state!=='running'){$('hint').textContent='Tocá la pantalla para activar el micrófono';raf=requestAnimationFrame(loop);return}
+ if($('hint').textContent.startsWith('Tocá la pantalla'))$('hint').textContent=locked?`Cuerda ${locked} fijada · tocá de nuevo para automático`:'Tocá un número para fijar esa cuerda';
  an.getFloatTimeDomainData(buf);
  const tail=buf.subarray(buf.length-2048);
  let rms=0;for(let i=0;i<tail.length;i++)rms+=tail[i]*tail[i];rms=Math.sqrt(rms/tail.length);
@@ -551,7 +572,8 @@ function stopPractice(){
 $('pGo').addEventListener('click',()=>{if(cfg.chords.length>=2)startPractice()});
 $('pStop').addEventListener('click',stopPractice);
 
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
+// sin service worker: se borran los que hayan quedado de versiones viejas
+try{navigator.serviceWorker?.getRegistrations().then(rs=>rs.forEach(r=>r.unregister()));caches?.keys().then(ks=>ks.forEach(k=>caches.delete(k)))}catch(e){}
 }
 </script>
 </body>
