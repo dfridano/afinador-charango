@@ -103,7 +103,7 @@ button{font:inherit;color:var(--ink);cursor:pointer}
  <button id="go">Empezar</button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 6</p>
+ <p style="font-size:14px;color:var(--dim)">versión 7</p>
 </div>
 
 <div id="mode">
@@ -390,14 +390,50 @@ function idle(){
  $('acorde').classList.add('fade');$('acNombre').classList.add('fade');
 }
 const median=a=>{const b=[...a].sort((x,y)=>x-y);return b[b.length>>1]};
+// Detección por espectro: busca el pico más fuerte en la zona del charango y después
+// mide la frecuencia exacta con la forma de onda. Funciona aunque el par de cuerdas no esté parejo.
+function peakIn(db,bin,f1,f2){
+ let k0=-1,mx=-200;for(let k=Math.floor(f1/bin);k<=Math.ceil(f2/bin);k++)if(db[k]>mx){mx=db[k];k0=k}
+ const a=db[k0-1],c=db[k0+1],den=a-2*mx+c,off=den?0.5*(a-c)/den:0;
+ return {f:(k0+off)*bin,db:mx};
+}
+function refine(x,sr,f){
+ const P=sr/f,W=2048,t1=Math.max(2,Math.floor(P*0.96)),t2=Math.ceil(P*1.04)+1;
+ const nd=[];
+ for(let t=t1-1;t<=t2+1;t++){let d=0,e=0;for(let i=0;i<W;i++){const a=x[i],b=x[i+t];d+=(a-b)*(a-b);e+=a*a+b*b}nd.push({t,v:e?d/e:1})}
+ let bi=1;for(let i=1;i<nd.length-1;i++)if(nd[i].v<nd[bi].v)bi=i;
+ const a=nd[bi-1].v,b=nd[bi].v,c=nd[bi+1].v,den=a+c-2*b,sh=den?(a-c)/(2*den):0;
+ if(b>0.45)return null;
+ return sr/(nd[bi].t+sh);
+}
+function detectPitch(){
+ an.getFloatFrequencyData(fbuf);
+ const sr=ctx.sampleRate,bin=sr/an.fftSize;
+ let fl=[],k1=Math.floor(250/bin),k2=Math.ceil(1500/bin);for(let k=k1;k<k2;k++)fl.push(fbuf[k]);
+ const floor=median(fl);
+ let pk;
+ if(locked){
+  let best=null;for(const nt of COURSES[locked-1].notes){const q=peakIn(fbuf,bin,nt.f*0.87,nt.f*1.15);if(!best||q.db>best.db)best=q}
+  pk=best;
+ }else pk=peakIn(fbuf,bin,280,720);
+ if(!pk||pk.db<floor+18)return null;
+ // ¿es el Mi agudo o el armónico del Mi grave (3ª cuerda)?
+ if(!locked||locked===3){
+  const e5=cents(pk.f,659.26);
+  if(Math.abs(e5)<250){const lo=peakIn(fbuf,bin,285,375);if(lo.db>floor+18&&lo.db>pk.db-12)pk=lo}
+ }
+ const x=buf.subarray(buf.length-4096);
+ const r=refine(x,sr,pk.f);
+ return (r&&Math.abs(cents(r,pk.f))<15)?r:pk.f;
+}
 function tunerStep(now,rms){
- if(rms>0.003&&now-onset>180){
-  const p=yin(buf.subarray(buf.length-4096),ctx.sampleRate);
-  if(p&&p.q>0.85&&p.f>250&&p.f<1000){
-   if(hist.length&&Math.abs(cents(p.f,median(hist)))>60){if(++odd>=4){hist=[];odd=0}}else odd=0;
+ if(rms>0.0015&&now-onset>150){
+  const f=detectPitch();
+  if(f&&f>250&&f<1000){
+   if(hist.length&&Math.abs(cents(f,median(hist)))>60){if(++odd>=4){hist=[];odd=0}}else odd=0;
    if(!odd){
-    hist.push(p.f);if(hist.length>30)hist.shift();
-    if(hist.length>=6){
+    hist.push(f);if(hist.length>30)hist.shift();
+    if(hist.length>=5){
      const m=median(hist);
      if(!disp||Math.abs(cents(m,disp))>40)disp=m;else disp+=0.2*(m-disp);
      const r=pick(disp);if(r&&Math.abs(r.d)<300){show(r,disp);lastSeen=now}
