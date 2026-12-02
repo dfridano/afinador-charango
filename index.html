@@ -103,7 +103,7 @@ button{font:inherit;color:var(--ink);cursor:pointer}
  <button id="go">Empezar</button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 7</p>
+ <p style="font-size:14px;color:var(--dim)">versión 8</p>
 </div>
 
 <div id="mode">
@@ -365,7 +365,7 @@ function checkMic(){
  if(!running){running=true;cancelAnimationFrame(raf);raf=requestAnimationFrame(loop)}
 }
 setInterval(()=>{if(running)checkMic()},3000);
-document.addEventListener('touchend',()=>{if(ctx&&ctx.state!=='running')ctx.resume().catch(()=>{});if(pctx&&pctx.state!=='running')pctx.resume().catch(()=>{})});
+document.addEventListener('touchend',()=>{if(ctx&&ctx.state!=='running')ctx.resume().catch(()=>{})});
 
 function show(r,f){
  const d=r.d,abs=Math.abs(d),now=performance.now();
@@ -520,24 +520,25 @@ $('bpmDown').addEventListener('click',()=>{cfg.bpm=Math.max(30,cfg.bpm-5);save()
 $('bpmUp').addEventListener('click',()=>{cfg.bpm=Math.min(200,cfg.bpm+5);save();markCfg()});
 markCfg();
 
-let pctx=null,timer=0,pRaf=0,seq=[],slot=0,nextT=0,events=[],playing=false;
-function unlockPlay(){
- if(!pctx){try{pctx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
- pctx?.resume().catch(()=>{});
-}
+let timer=0,pRaf=0,seq=[],slot=0,nextT=0,events=[],playing=false,useAudio=false,perf0=0;
+// un solo AudioContext (iOS no deja usar dos); si no arranca, la práctica sigue sin sonido
+function unlockPlay(){try{getCtx()}catch(e){}}
+const clk=()=>useAudio?ctx.currentTime:performance.now()/1000-perf0;
 function click(t,acc){
- const o=pctx.createOscillator(),g=pctx.createGain();
+ if(!useAudio)return;
+ const o=ctx.createOscillator(),g=ctx.createGain();
  o.frequency.value=acc?1500:1000;g.gain.setValueAtTime(acc?0.5:0.3,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.05);
- o.connect(g).connect(pctx.destination);o.start(t);o.stop(t+0.06);
+ o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+0.06);
 }
 function strum(t,c,up){
+ if(!useAudio)return;
  const mids=[];c.f.forEach((fr,i)=>{mids.push(OPEN[i]+fr);if(i===2)mids.push(OPEN[i]+12+fr)});
  if(up)mids.reverse();
  mids.forEach((m,k)=>{
-  const tt=t+k*0.012,o=pctx.createOscillator(),g=pctx.createGain(),lp=pctx.createBiquadFilter();
+  const tt=t+k*0.012,o=ctx.createOscillator(),g=ctx.createGain(),lp=ctx.createBiquadFilter();
   o.type='triangle';o.frequency.value=440*2**((m-69)/12);lp.type='lowpass';lp.frequency.value=2500;
   g.gain.setValueAtTime(0,tt);g.gain.linearRampToValueAtTime(up?0.05:0.08,tt+0.004);g.gain.exponentialRampToValueAtTime(0.001,tt+0.9);
-  o.connect(lp).connect(g).connect(pctx.destination);o.start(tt);o.stop(tt+1);
+  o.connect(lp).connect(g).connect(ctx.destination);o.start(tt);o.stop(tt+1);
  });
 }
 function chordAt(i){
@@ -550,7 +551,7 @@ function chordAt(i){
 const COUNT=4;
 function schedule(){
  const sd=60/cfg.bpm/4,pat=PATS.find(p=>p.id===cfg.pat).s;
- while(nextT<pctx.currentTime+0.12){
+ while(nextT<clk()+0.12){
   const beat=Math.floor(slot/4),sub=slot%4,pre=beat<COUNT;
   const b=beat-COUNT,ci=pre?0:Math.floor(b/cfg.bpc),bi=pre?beat:b%cfg.bpc;
   if(sub===0)click(nextT,pre?beat===0:bi===0);
@@ -559,10 +560,14 @@ function schedule(){
   slot++;nextT+=sd;
  }
 }
-let lastCi=-1;
+let lastCi=-1,lastAT=-1,lastPT=0;
 function draw(){
  if(!playing)return;
- const now=pctx.currentTime;let ev=null;
+ // si el audio del iPhone se congela, seguimos con el reloj normal (sin sonido)
+ if(useAudio){const pn=performance.now();
+  if(ctx.state!=='running'||ctx.currentTime!==lastAT){lastAT=ctx.currentTime;lastPT=pn}
+  if(ctx.state!=='running'||pn-lastPT>400){perf0=pn/1000-ctx.currentTime;useAudio=false}}
+ const now=clk();let ev=null;
  while(events.length&&events[0].t<=now)ev=events.shift();
  if(ev){
   const pat=PATS.find(p=>p.id===cfg.pat).s;
@@ -571,7 +576,7 @@ function draw(){
    if(lastCi!==0){showChord(0);lastCi=0}
    beatDots(-1);
   }else{
-   $('pCount').textContent='';
+   $('pCount').textContent=useAudio?'':'(sin sonido)';
    if(ev.ci!==lastCi){showChord(ev.ci);lastCi=ev.ci}
    beatDots(ev.bi);
   }
@@ -590,14 +595,17 @@ function beatDots(bi){
  if(el.children.length!==cfg.bpc)el.innerHTML=Array.from({length:cfg.bpc},(_,k)=>`<i class="${k?'':'first'}"></i>`).join('');
  [...el.children].forEach((d,k)=>d.classList.toggle('on',k<=bi));
 }
-function startPractice(){
- unlockPlay();if(!pctx)return;
+async function startPractice(){
+ unlockPlay();
+ if(ctx&&ctx.state!=='running')await Promise.race([ctx.resume().catch(()=>{}),new Promise(r=>setTimeout(r,600))]);
+ useAudio=!!ctx&&ctx.state==='running';perf0=performance.now()/1000;
  seq=[];slot=0;events=[];lastCi=-1;playing=true;
  const pat=PATS.find(p=>p.id===cfg.pat).s;
  $('pStrum').innerHTML=pat.map(a=>`<span class="${a?'x':''}">${a||'·'}</span>`).join('');
  $('pBeats').innerHTML='';
  $('pConf').classList.add('hide');$('pRun').classList.remove('hide');
- nextT=pctx.currentTime+0.15;schedule();
+ nextT=clk()+0.15;schedule();
+ $('pCount').textContent=useAudio?'':'(sin sonido: tocá la pantalla o sacá el modo silencio)';
  clearInterval(timer);timer=setInterval(schedule,25);
  cancelAnimationFrame(pRaf);pRaf=requestAnimationFrame(draw);wake();
 }
