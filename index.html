@@ -143,7 +143,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--chord)}
  <button id="go">Empezar</button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 10</p>
+ <p style="font-size:14px;color:var(--dim)">versión 11</p>
 </div>
 
 <div id="mode">
@@ -564,14 +564,25 @@ function chordStep(now,rms){
  }
  if(lastSeen&&now-lastSeen>2000){$('acorde').classList.add('fade');$('acNombre').classList.add('fade');shown=null;chroma.fill(0);lastSeen=0}
 }
+let pausedSince=0,zeroSince=0,micRetries=0;
+function askTap(){
+ if($('start').style.display!=='none')return;
+ running=false;cancelAnimationFrame(raf);
+ $('go').textContent='Activar micrófono';$('err').textContent='El iPhone pausó el audio. Tocá el botón para seguir.';$('start').style.display='flex';
+}
 function loop(){
  if(!running||!an)return;
- if(ctx.state!=='running'){$('hint').textContent='Tocá la pantalla para activar el micrófono';raf=requestAnimationFrame(loop);return}
- if($('hint').textContent.startsWith('Tocá la pantalla'))$('hint').textContent=locked?`Cuerda ${locked} fijada · tocá de nuevo para automático`:'Tocá un número para fijar esa cuerda';
+ const now=performance.now();
+ // el audio del iPhone quedó pausado: después de 1 s pedimos un toque (iOS lo exige)
+ if(ctx.state!=='running'){ctx.resume().catch(()=>{});if(!pausedSince)pausedSince=now;
+  if(now-pausedSince>1000)askTap();raf=requestAnimationFrame(loop);return}
+ pausedSince=0;
  an.getFloatTimeDomainData(buf);
  const tail=buf.subarray(buf.length-2048);
  let rms=0;for(let i=0;i<tail.length;i++)rms+=tail[i]*tail[i];rms=Math.sqrt(rms/tail.length);
- const now=performance.now();
+ // micrófono "muerto" (silencio absoluto): a veces pasa al abrir la app; se reconecta solo
+ if(rms<1e-7){if(!zeroSince)zeroSince=now;else if(now-zeroSince>1500&&micRetries<3){zeroSince=0;micRetries++;stopMic();start();return}}
+ else{zeroSince=0;micRetries=0}
  if(rms>0.01&&rms>rmsAvg*2.2){onset=now;hist=[];odd=0;if(mode==='ac')chroma.fill(0)}
  rmsAvg=rmsAvg*0.9+rms*0.1;
  if(mode==='af')tunerStep(now,rms);else if(mode==='ac')chordStep(now,rms);
