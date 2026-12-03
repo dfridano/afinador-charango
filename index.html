@@ -143,7 +143,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--chord)}
  <button id="go">Empezar</button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 11</p>
+ <p style="font-size:14px;color:var(--dim)">versión 12 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
 </div>
 
 <div id="mode">
@@ -446,6 +446,7 @@ function stopMic(){
 function stopAudio(){running=false;cancelAnimationFrame(raf);stopMic()}
 function showStart(msg){stopAudio();$('go').textContent='Continuar';$('err').textContent=msg||'';$('start').style.display='flex'}
 function wake(){try{navigator.wakeLock?.request('screen').catch(()=>{})}catch(e){}}
+$('upd').addEventListener('click',()=>{location.replace(location.pathname+'?v='+Date.now())});
 $('go').addEventListener('click',()=>{unlockPlay();if(needsMic())start();else{$('start').style.display='none';wake()}});
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){stopPractice();stopSong();idle();return}
