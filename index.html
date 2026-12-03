@@ -143,7 +143,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--chord)}
  <button id="go">Empezar</button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 9</p>
+ <p style="font-size:14px;color:var(--dim)">versión 10</p>
 </div>
 
 <div id="mode">
@@ -166,6 +166,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--chord)}
  <div id="tol" class="opts"><span>Tolerancia:</span>
   <button data-t="5">Fina</button><button data-t="10">Normal</button><button data-t="15">Fácil</button>
  </div>
+ <div id="dbg" style="text-align:center;color:var(--dim);font-size:15px;min-height:1.3em;font-variant-numeric:tabular-nums"></div>
 </div>
 
 <!-- DETECTAR -->
@@ -502,7 +503,8 @@ function refine(x,sr,f){
  if(b>0.45)return null;
  return sr/(nd[bi].t+sh);
 }
-function detectPitch(){
+let dbgT=0;
+function detectPitch(rms){
  an.getFloatFrequencyData(fbuf);
  const sr=ctx.sampleRate,bin=sr/an.fftSize;
  let fl=[],k1=Math.floor(250/bin),k2=Math.ceil(1500/bin);for(let k=k1;k<k2;k++)fl.push(fbuf[k]);
@@ -512,19 +514,22 @@ function detectPitch(){
   let best=null;for(const nt of COURSES[locked-1].notes){const q=peakIn(fbuf,bin,nt.f*0.87,nt.f*1.15);if(!best||q.db>best.db)best=q}
   pk=best;
  }else pk=peakIn(fbuf,bin,280,720);
- if(!pk||pk.db<floor+18)return null;
- // ¿es el Mi agudo o el armónico del Mi grave (3ª cuerda)?
+ const now=performance.now();
+ if(pk&&now-dbgT>150){dbgT=now;$('dbg').textContent=`Escucho ${pk.f.toFixed(0)} Hz · fuerza ${Math.max(0,Math.round(pk.db-floor))} · volumen ${Math.round(rms*1000)}`}
+ if(!pk||pk.db<floor+12)return null;
+ // ¿es el Mi agudo o el armónico del Mi grave (3ª cuerda)? Solo si el grave está a una octava justa y es fuerte
  if(!locked||locked===3){
   const e5=cents(pk.f,659.26);
-  if(Math.abs(e5)<250){const lo=peakIn(fbuf,bin,285,375);if(lo.db>floor+18&&lo.db>pk.db-12)pk=lo}
+  if(Math.abs(e5)<250){const lo=peakIn(fbuf,bin,285,375);
+   if(lo.db>floor+15&&lo.db>pk.db-6&&Math.abs(cents(pk.f/2,lo.f))<80)pk=lo}
  }
  const x=buf.subarray(buf.length-4096);
  const r=refine(x,sr,pk.f);
  return (r&&Math.abs(cents(r,pk.f))<15)?r:pk.f;
 }
 function tunerStep(now,rms){
- if(rms>0.0015&&now-onset>150){
-  const f=detectPitch();
+ if(rms>0.0008&&now-onset>150){
+  const f=detectPitch(rms);
   if(f&&f>250&&f<1000){
    if(hist.length&&Math.abs(cents(f,median(hist)))>60){if(++odd>=4){hist=[];odd=0}}else odd=0;
    if(!odd){
