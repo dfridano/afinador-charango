@@ -154,7 +154,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--chord)}
  <button id="go">Empezar</button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 13 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
+ <p style="font-size:14px;color:var(--dim)">versión 14 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
 </div>
 
 <div id="mode">
@@ -792,12 +792,14 @@ function stopPractice(){
 }
 
 /* ---------- canciones ---------- */
-const LATROOT={Do:'C',Re:'D',Mi:'E',Fa:'F',Sol:'G',La:'A',Si:'B'};
-const CHRE=/^(Do|Re|Mi|Fa|Sol|La|Si|[A-G])([#b]?)(m|min|-|7|m7|maj7|7M|sus2|sus4|dim|aug|6|m6|9|add9|5)?(\/[A-G][#b]?)?(:\d+)?$/;
+const LATROOT={do:'C',re:'D',mi:'E',fa:'F',sol:'G',la:'A',si:'B'};
+// acepta letras (Am, G7, D/F#) y nombres en español en cualquier mayúscula (Lam, LAm, SOL7, RE/FA#)
+const CHRE=/^(do|re|mi|fa|sol|la|si|[A-G])([#b]?)(m|min|-|7|m7|maj7|7M|sus2|sus4|dim|aug|6|m6|9|add9|5)?(\/(?:[A-G]|do|re|mi|fa|sol|la|si)[#b]?)?(:\d+)?$/i;
 const isChord=t=>CHRE.test(t);
+const isChordLine=L=>{const t=L.trim().split(/\s+/).filter(x=>!/^[|\-–()x\d:\/]+$/i.test(x));return t.length>0&&t.every(isChord)&&t.some(x=>/^[A-Z]/.test(x))};
 function chordInfo(tok){
  const m=tok.match(CHRE);if(!m)return {name:tok,beats:0,dic:null};
- const root=(LATROOT[m[1]]||m[1])+m[2];let q=m[3]||'';if(q==='min'||q==='-')q='m';
+ const root=(LATROOT[m[1].toLowerCase()]||m[1].toUpperCase())+m[2];let q=m[3]||'';if(/^(m|min|-)$/i.test(q))q='m';else if(/^m7$/i.test(q))q='m7';
  const name=tok.replace(/:\d+$/,'');
  return {name,beats:m[5]?+m[5].slice(1):0,dic:byName[root+q]||null};
 }
@@ -807,17 +809,20 @@ function parseSong(text){
  for(let i=0;i<raw.length;i++){
   const L=raw[i];
   if(!L.trim()){out.push(null);continue}
+  if(/-{3,}/.test(L)&&/^[\s\w]{0,3}[|I]?[-0-9|hpbx\/\\~ ]+$/.test(L.trim()))continue; // líneas de tablatura
   if(L.includes('[')){
    const segs=[];const parts=L.split(/\[([^\]]+)\]/);
    if(parts[0])segs.push({ch:null,txt:parts[0]});
-   for(let k=1;k<parts.length;k+=2)segs.push({ch:parts[k].trim(),txt:parts[k+1]||''});
+   for(let k=1;k<parts.length;k+=2){const t=parts[k].trim();
+    if(isChord(t))segs.push({ch:t,txt:parts[k+1]||''});
+    else{const tx='['+t+']'+(parts[k+1]||'');if(segs.length)segs[segs.length-1].txt+=tx;else segs.push({ch:null,txt:tx})}}
    out.push(segs);continue;
   }
-  const toks=L.trim().split(/\s+/).filter(t=>!/^[|\-–]+$/.test(t));
-  if(toks.length&&toks.every(isChord)){
+  const toks=L.trim().split(/\s+/).filter(t=>!/^[|\-–()x\d:\/]+$/i.test(t));
+  if(toks.length&&toks.every(isChord)&&toks.some(t=>/^[A-Z]/.test(t))){
    const pos=[];L.replace(/\S+/g,(t,c)=>{if(isChord(t))pos.push({ch:t,c});return t});
    const nx=raw[i+1];
-   if(nx!=null&&nx.trim()&&!nx.includes('[')&&!nx.trim().split(/\s+/).every(isChord)){
+   if(nx!=null&&nx.trim()&&!nx.includes('[')&&!isChordLine(nx)&&!/-{3,}/.test(nx)){
     const lyr=nx.padEnd(pos[pos.length-1].c+1,' '),segs=[];
     if(pos[0].c>0)segs.push({ch:null,txt:lyr.slice(0,pos[0].c)});
     pos.forEach((p,k)=>segs.push({ch:p.ch,txt:lyr.slice(p.c,k+1<pos.length?pos[k+1].c:undefined)}));
