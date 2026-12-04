@@ -91,6 +91,17 @@ button{font:inherit;color:var(--ink);cursor:pointer}
 #pNext b{color:var(--ink);font-size:34px}
 #pNext .diag{width:90px;max-height:none}
 #pStop{background:var(--high);color:#fff}
+#rShow{display:flex;flex-wrap:wrap;gap:4px;min-height:64px;background:var(--card);border-radius:14px;padding:10px}
+#rShow .g{display:flex;gap:3px;padding-right:10px;margin-right:6px;border-right:2px solid #3a322b}
+#rShow .g:last-child{border-right:0}
+#rShow i{font-style:normal;width:38px;height:46px;border-radius:8px;background:#2f2823;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;color:var(--chord)}
+#rShow i.r{color:var(--dim)}
+#rShow em{color:var(--dim);font-size:16px;align-self:center}
+.rKeys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.rKeys button{background:var(--card);border:2px solid #3a322b;border-radius:14px;font-size:40px;font-weight:900;height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.rKeys button small{font-size:13px;font-weight:600;color:var(--dim);margin-top:2px}
+.rKeys button:active{border-color:var(--chord)}
+#pStrum span.b,#spStrum span.b{margin-left:.5em}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;flex:none}
 .seg button{background:var(--card);border:2px solid transparent;border-radius:12px;font-size:18px;font-weight:700;padding:10px;color:var(--dim)}
 .seg button.sel{border-color:var(--chord);color:var(--chord)}
@@ -143,7 +154,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--chord)}
  <button id="go">Empezar</button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 12 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
+ <p style="font-size:14px;color:var(--dim)">versión 13 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
 </div>
 
 <div id="mode">
@@ -197,11 +208,22 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--chord)}
    <button id="bpmDown">−</button><b id="bpmVal">70</b><button id="bpmUp">+</button></div></div>
   <div class="sec"><h3>Tiempos por acorde</h3><div id="pBpc" class="wrap opts" style="justify-content:flex-start">
    <button data-v="2">2</button><button data-v="4">4</button><button data-v="8">8</button></div></div>
-  <div class="sec"><h3>Rasguido</h3><div id="pPat" class="wrap opts" style="justify-content:flex-start"></div></div>
+  <div class="sec"><h3>Rasguido</h3><div id="pPat" class="wrap opts" style="justify-content:flex-start"></div>
+   <div class="wrap opts" style="justify-content:flex-start"><button id="rNew">+ Nuevo rasguido</button><button id="rEdit">✎ Editar el elegido</button></div></div>
   <div class="sec"><h3>Sonido</h3><div id="pSnd" class="wrap opts" style="justify-content:flex-start">
    <button data-v="click">Solo metrónomo</button><button data-v="strum">Metrónomo + acorde</button></div></div>
   <button id="pGo" class="big">▶ Empezar práctica</button>
   <p style="color:var(--dim);font-size:15px">Si no se oye nada, sacá el iPhone del modo silencio.</p>
+ </div>
+ <div id="rEd" class="view hide" style="gap:14px">
+  <label class="fld">Nombre del rasguido<input id="rName" placeholder="Ej.: Huayno"></label>
+  <div id="rTags" class="wrap"></div>
+  <div class="sec"><h3>Divisiones por tiempo</h3><div id="rDiv" class="wrap opts" style="justify-content:flex-start">
+   <button data-v="2">2 · corcheas</button><button data-v="3">3 · ternario (6/8)</button><button data-v="4">4 · semicorcheas</button></div></div>
+  <div id="rShow"></div>
+  <div class="rKeys"><button data-k="↓">↓</button><button data-k="↑">↑</button><button data-k="·">·<small>silencio</small></button><button data-k="del">⌫<small>borrar</small></button></div>
+  <p style="color:var(--dim);font-size:15px">Cada casillero es una división del tiempo; cada grupo es un tiempo (un clic del metrónomo). El dibujo se repite de principio a fin mientras tocás.</p>
+  <div class="wrap opts" style="justify-content:flex-start"><button id="rSave" class="sel">Guardar</button><button id="rCancel">Cancelar</button><button id="rDel" style="color:var(--high)">Borrar rasguido</button></div>
  </div>
  <div id="pRun" class="hide">
   <div id="pCount"></div>
@@ -608,15 +630,25 @@ document.addEventListener('keydown',e=>{if(mode!=='di')return;if(e.key==='ArrowL
 dMark();
 
 /* ---------- práctica ---------- */
-const PATS=[
- {id:'pulso',n:'Pulso ↓',s:['↓','','','']},
- {id:'da',n:'Abajo‑arriba ↓↑',s:['↓','','↑','']},
- {id:'huayno',n:'Huayno ↓ ↓↑',s:['↓','','↓','↑']}
+const BUILTIN=[
+ {id:'pulso',n:'Pulso',div:4,s:['↓','','','']},
+ {id:'da',n:'Abajo‑arriba',div:4,s:['↓','','↑','']},
+ {id:'huayno',n:'Huayno',div:4,s:['↓','','↓','↑']}
 ];
+let PATS=[...BUILTIN,...store.get('rasguidos',[])];
+const getPat=id=>PATS.find(p=>p.id===id)||PATS[0];
+const patSym=p=>p.s.map(x=>x||'·').join('');
+// casilleros del rasguido; los tiempos separados con un espacio
+const strumHTML=p=>p.s.map((a,k)=>`<span class="${a?'x':''}${k&&k%p.div===0?' b':''}">${a||'·'}</span>`).join('');
+function renderPats(){
+ $('pPat').innerHTML=PATS.map(p=>`<button data-v="${p.id}">${esc(p.n)} <span style="color:var(--dim)">${patSym(p)}</span></button>`).join('');
+ const sel=$('ePat');if(sel){const v=sel.value;sel.innerHTML=PATS.map(p=>`<option value="${p.id}">${esc(p.n)} ${patSym(p)}</option>`).join('');if(v)sel.value=v}
+}
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cfg=Object.assign({chords:['Am','Dm','E7','G','C'],order:'rand',bpm:70,bpc:4,pat:'pulso',snd:'click'},store.get('practica',{}));
 const save=()=>store.set('practica',cfg);
 $('pChords').innerHTML=DIC.map(c=>`<button class="chip" data-n="${c.n}">${c.n}</button>`).join('');
-$('pPat').innerHTML=PATS.map(p=>`<button data-v="${p.id}">${p.n}</button>`).join('');
+renderPats();
 function markCfg(){
  for(const b of $('pChords').children)b.classList.toggle('sel',cfg.chords.includes(b.dataset.n));
  for(const [id,k] of [['pOrder','order'],['pBpc','bpc'],['pPat','pat'],['pSnd','snd']])
@@ -632,6 +664,40 @@ for(const [id,k] of [['pOrder','order'],['pBpc','bpc'],['pPat','pat'],['pSnd','s
 $('bpmDown').addEventListener('click',()=>{cfg.bpm=Math.max(30,cfg.bpm-5);save();markCfg()});
 $('bpmUp').addEventListener('click',()=>{cfg.bpm=Math.min(200,cfg.bpm+5);save();markCfg()});
 markCfg();
+
+/* editor de rasguidos */
+let rDraft=null,rEditId=null;
+const TAGS=['Huayno','Carnavalito','Zamba','Chacarera','Cueca','Taquirari','Bailecito','Tinku','Saya','Kullawada'];
+$('rTags').innerHTML=TAGS.map(t=>`<button class="chip">${t}</button>`).join('');
+$('rTags').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)$('rName').value=b.textContent});
+function rRender(){
+ const d=rDraft,g=[];for(let k=0;k<d.s.length;k+=d.div)g.push(d.s.slice(k,k+d.div));
+ $('rShow').innerHTML=d.s.length?g.map(x=>`<div class="g">${x.map(a=>`<i class="${a?'':'r'}">${a||'·'}</i>`).join('')}</div>`).join('')
+  :'<em>Tocá ↓ ↑ o · para dibujar el rasguido</em>';
+ for(const b of $('rDiv').children)b.classList.toggle('sel',+b.dataset.v===d.div);
+}
+function openPatEditor(p){
+ rEditId=p&&!BUILTIN.some(b=>b.id===p.id)?p.id:null;
+ rDraft={n:p?p.n+(rEditId?'':' (copia)'):'',div:p?p.div:4,s:p?[...p.s]:[]};
+ $('rName').value=rDraft.n;$('rDel').classList.toggle('hide',!rEditId);
+ $('pConf').classList.add('hide');$('rEd').classList.remove('hide');rRender();
+}
+function closePatEditor(){$('rEd').classList.add('hide');$('pConf').classList.remove('hide')}
+$('rNew').addEventListener('click',()=>openPatEditor(null));
+$('rEdit').addEventListener('click',()=>openPatEditor(getPat(cfg.pat)));
+$('rDiv').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;rDraft.div=+b.dataset.v;rRender()});
+$('rEd').querySelector('.rKeys').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ const k=b.dataset.k;if(k==='del')rDraft.s.pop();else if(rDraft.s.length<32)rDraft.s.push(k==='·'?'':k);rRender()});
+$('rCancel').addEventListener('click',closePatEditor);
+$('rSave').addEventListener('click',()=>{
+ if(!rDraft.s.some(Boolean)){$('rShow').innerHTML='<em>Dibujá al menos una flecha ↓ o ↑</em>';return}
+ const s=[...rDraft.s];while(s.length%rDraft.div)s.push(''); // completa el último tiempo
+ const p={id:rEditId||'r'+Date.now(),n:$('rName').value.trim()||'Mi rasguido',div:rDraft.div,s};
+ const custom=store.get('rasguidos',[]).filter(x=>x.id!==p.id);custom.push(p);store.set('rasguidos',custom);
+ PATS=[...BUILTIN,...custom];cfg.pat=p.id;save();renderPats();markCfg();closePatEditor()});
+$('rDel').addEventListener('click',()=>{if(!rEditId||!confirm('¿Borrar este rasguido?'))return;
+ const custom=store.get('rasguidos',[]).filter(x=>x.id!==rEditId);store.set('rasguidos',custom);
+ PATS=[...BUILTIN,...custom];if(cfg.pat===rEditId)cfg.pat='pulso';save();renderPats();markCfg();closePatEditor()});
 
 let timer=0,pRaf=0,seq=[],slot=0,nextT=0,events=[],playing=false,useAudio=false,perf0=0;
 // un solo AudioContext (iOS no deja usar dos); si no arranca, la práctica sigue sin sonido
@@ -663,13 +729,13 @@ function chordAt(i){
 }
 const COUNT=4;
 function schedule(){
- const sd=60/cfg.bpm/4,pat=PATS.find(p=>p.id===cfg.pat).s;
+ const P=getPat(cfg.pat),dv=P.div||4,sd=60/cfg.bpm/dv,pat=P.s;
  while(nextT<clk()+0.12){
-  const beat=Math.floor(slot/4),sub=slot%4,pre=beat<COUNT;
-  const b=beat-COUNT,ci=pre?0:Math.floor(b/cfg.bpc),bi=pre?beat:b%cfg.bpc;
+  const beat=Math.floor(slot/dv),sub=slot%dv,pre=beat<COUNT;
+  const b=beat-COUNT,ci=pre?0:Math.floor(b/cfg.bpc),bi=pre?beat:b%cfg.bpc,pi=pre?-1:(slot-COUNT*dv)%pat.length;
   if(sub===0)click(nextT,pre?beat===0:bi===0);
-  if(!pre&&cfg.snd==='strum'&&pat[sub])strum(nextT,chordAt(ci),pat[sub]==='↑');
-  events.push({t:nextT,pre,beat,sub,ci,bi});
+  if(!pre&&cfg.snd==='strum'&&pat[pi])strum(nextT,chordAt(ci),pat[pi]==='↑');
+  events.push({t:nextT,pre,beat,sub,ci,bi,pi});
   slot++;nextT+=sd;
  }
 }
@@ -683,7 +749,6 @@ function draw(){
  const now=clk();let ev=null;
  while(events.length&&events[0].t<=now)ev=events.shift();
  if(ev){
-  const pat=PATS.find(p=>p.id===cfg.pat).s;
   if(ev.pre){
    $('pCount').textContent='Preparate… '+(COUNT-ev.beat);
    if(lastCi!==0){showChord(0);lastCi=0}
@@ -694,7 +759,7 @@ function draw(){
    beatDots(ev.bi);
   }
   const sp=$('pStrum').children;
-  for(let k=0;k<sp.length;k++)sp[k].classList.toggle('now',!ev.pre&&k===ev.sub);
+  for(let k=0;k<sp.length;k++)sp[k].classList.toggle('now',k===ev.pi);
  }
  pRaf=requestAnimationFrame(draw);
 }
@@ -713,8 +778,7 @@ async function startPractice(){
  if(ctx&&ctx.state!=='running')await Promise.race([ctx.resume().catch(()=>{}),new Promise(r=>setTimeout(r,600))]);
  useAudio=!!ctx&&ctx.state==='running';perf0=performance.now()/1000;
  seq=[];slot=0;events=[];lastCi=-1;playing=true;
- const pat=PATS.find(p=>p.id===cfg.pat).s;
- $('pStrum').innerHTML=pat.map(a=>`<span class="${a?'x':''}">${a||'·'}</span>`).join('');
+ $('pStrum').innerHTML=strumHTML(getPat(cfg.pat));
  $('pBeats').innerHTML='';
  $('pConf').classList.add('hide');$('pRun').classList.remove('hide');
  nextT=clk()+0.15;schedule();
@@ -770,7 +834,6 @@ const SAMPLE={id:'ej1',title:'Ejemplo (cambiala o borrala)',author:'Claude',bpm:
  text:'[Am]Bajo la luna del [G]cerro\n[C]canta el viento en la [E7]quebrada\n[Am]suena un charango [Dm]lejano\n[E7]y vuelve el alba a la [Am]casa'};
 let songs=store.get('canciones',null)||[SAMPLE];
 const saveSongs=()=>store.set('canciones',songs);
-const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 $('pTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  for(const x of $('pTabs').children)x.classList.toggle('sel',x===b);
@@ -790,14 +853,14 @@ $('sNew').addEventListener('click',()=>openEditor(-1));
 
 /* editor */
 let editIdx=-1;
-$('ePat').innerHTML=PATS.map(p=>`<option value="${p.id}">${p.n}</option>`).join('');
+renderPats();
 $('eChips').innerHTML=DIC.map(c=>`<button class="chip" type="button">${c.n}</button>`).join('');
 $('eChips').addEventListener('pointerdown',e=>{if(e.target.closest('.chip'))e.preventDefault()}); // no cierra el teclado
 $('eChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;
  const ta=$('eText'),a=ta.selectionStart??ta.value.length,z=ta.selectionEnd??a,ins='['+b.textContent+']';
  ta.value=ta.value.slice(0,a)+ins+ta.value.slice(z);ta.focus();ta.setSelectionRange(a+ins.length,a+ins.length)});
 function openEditor(i){
- editIdx=i;const s=i>=0?songs[i]:{title:'',author:'',bpm:80,beats:4,pat:'pulso',mode:'auto',text:''};
+ renderPats();editIdx=i;const s=i>=0?songs[i]:{title:'',author:'',bpm:80,beats:4,pat:'pulso',mode:'auto',text:''};
  $('eTitle').value=s.title;$('eAuthor').value=s.author;$('eBpm').value=s.bpm;$('eBeats').value=String(s.beats);
  $('ePat').value=s.pat;$('eMode').value=s.mode;$('eText').value=s.text;
  $('eDel').classList.toggle('hide',i<0);showOnly('sEdit');$('pCa').scrollTop=0;
@@ -829,8 +892,7 @@ function openPlayer(i){
  sCum=[0];sEv.forEach(e=>sCum.push(sCum[sCum.length-1]+e.beats));
  $('spTitle').textContent=song.title;$('spAuthor').textContent=song.author?'· '+song.author:'';
  $('spLyrics').innerHTML=sLines.map((L,li)=>L?`<div class="ln" data-l="${li}">${L.map((g,gi)=>`<span class="sg" data-l="${li}" data-g="${gi}"><span class="c">${g.ch?esc(chordInfo(g.ch).name):''}</span><span class="t">${esc(g.txt||' ')}</span></span>`).join('')}</div>`:'<div class="ln gap"></div>').join('');
- const pat=PATS.find(p=>p.id===song.pat)||PATS[0];
- $('spStrum').innerHTML=song.mode==='auto'?pat.s.map(a=>`<span class="${a?'x':''}">${a||'·'}</span>`).join(''):'';
+ $('spStrum').innerHTML=song.mode==='auto'?strumHTML(getPat(song.pat)):'';
  $('spCtl').innerHTML=song.mode==='auto'?'<button id="spGo" class="big">▶ Empezar</button>'
   :'<button id="spPrev" class="big" style="background:var(--card);color:var(--ink)">◀</button><button id="spFwd" class="big">Siguiente ▶</button>';
  showOnly('sPlay');sCi=-1;$('spCount').textContent=sEv.length?'':'Esta canción no tiene acordes marcados';
@@ -870,22 +932,22 @@ async function startSong(){
  unlockPlay();
  if(ctx&&ctx.state!=='running')await Promise.race([ctx.resume().catch(()=>{}),new Promise(r=>setTimeout(r,600))]);
  useAudio=!!ctx&&ctx.state==='running';perf0=performance.now()/1000;lastAT=-1;
- const start=Math.max(0,sCi);sSlot=-COUNT*4+sCum[start]*4;sQ=[];sPlaying=true;
+ const start=Math.max(0,sCi),dv=getPat(song.pat).div||4;sSlot=-COUNT*dv+sCum[start]*dv;sQ=[];sPlaying=true;
  $('spGo').textContent='■ Parar';$('spGo').style.background='var(--high)';$('spGo').style.color='#fff';
  sNext=clk()+0.15;songSchedule();clearInterval(sTimer);sTimer=setInterval(songSchedule,25);
  cancelAnimationFrame(sRaf);sRaf=requestAnimationFrame(songDraw);wake();
 }
 function songSchedule(){
  if(!sPlaying)return;
- const sd=60/song.bpm/4,pat=(PATS.find(p=>p.id===song.pat)||PATS[0]).s,total=sCum[sCum.length-1];
+ const P=getPat(song.pat),dv=P.div||4,sd=60/song.bpm/dv,pat=P.s,total=sCum[sCum.length-1];
  while(sNext<clk()+0.12){
-  const beat=Math.floor(sSlot/4),sub=((sSlot%4)+4)%4,pre=sSlot<0;
+  const beat=Math.floor(sSlot/dv),sub=((sSlot%dv)+dv)%dv,pre=sSlot<0,pi=pre?-1:sSlot%pat.length;
   let ci=-1,bi=0;
   if(!pre){if(beat>=total){sQ.push({t:sNext,end:true});sSlot++;sNext+=sd;break}
    ci=sEv.findIndex((_,k)=>sCum[k+1]>beat);bi=beat-sCum[ci]}
   if(sub===0)click(sNext,pre?beat===-COUNT:bi===0);
-  if(!pre&&cfg.snd==='strum'&&pat[sub])strum(sNext,sEv[ci].inf.dic||byName.Am,pat[sub]==='↑');
-  sQ.push({t:sNext,pre,beat,sub,ci,bi});sSlot++;sNext+=sd;
+  if(!pre&&cfg.snd==='strum'&&pat[pi])strum(sNext,sEv[ci].inf.dic||byName.Am,pat[pi]==='↑');
+  sQ.push({t:sNext,pre,beat,sub,ci,bi,pi});sSlot++;sNext+=sd;
  }
 }
 function songDraw(){
@@ -898,7 +960,7 @@ function songDraw(){
   if(ev.end){stopSong();$('spCount').textContent='¡Fin! 👏';return}
   if(ev.pre){$('spCount').textContent='Preparate… '+(-ev.beat);songBeats(-1,1)}
   else{$('spCount').textContent=useAudio?'':'(sin sonido)';if(ev.ci!==sCi)setCi(ev.ci);songBeats(ev.bi,sEv[ev.ci].beats)}
-  const sp=$('spStrum').children;for(let k=0;k<sp.length;k++)sp[k].classList.toggle('now',!ev.pre&&k===ev.sub);
+  const sp=$('spStrum').children;for(let k=0;k<sp.length;k++)sp[k].classList.toggle('now',k===ev.pi);
  }
  sRaf=requestAnimationFrame(songDraw);
 }
