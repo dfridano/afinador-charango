@@ -21,6 +21,7 @@ body{background:var(--bg);color:var(--ink);font-family:-apple-system,system-ui,R
  display:flex;flex-direction:column;gap:12px;user-select:none;-webkit-user-select:none;transition:background .25s;overflow:hidden}
 body.ok{background:#0c3a22}
 button{font:inherit;color:var(--ink);cursor:pointer}
+#inst{flex:none}#inst button{padding:7px;font-size:16px}
 #mode{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;flex:none}
 #mode button{background:var(--card);color:var(--dim);border:3px solid transparent;border-radius:12px;font-size:17px;font-weight:700;padding:11px 0}
 #mode button.sel{color:var(--ink);border-color:var(--ink)}
@@ -28,7 +29,7 @@ button{font:inherit;color:var(--ink);cursor:pointer}
 .main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center}
 .hide{display:none!important}
 /* afinador */
-#strings{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+#strings{display:grid;grid-template-columns:repeat(var(--n,5),1fr);gap:6px}
 .s{background:var(--card);border:3px solid transparent;border-radius:14px;padding:8px 0;text-align:center}
 .s b{display:block;font-size:28px;line-height:1}
 .s span{font-size:15px;color:var(--dim)}
@@ -154,9 +155,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--chord)}
  <button id="go">Empezar</button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 14 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
+ <p style="font-size:14px;color:var(--dim)">versión 15 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
 </div>
 
+<div id="inst" class="seg"><button data-i="charango">Charango</button><button data-i="violao">Guitarra · Violão</button></div>
 <div id="mode">
  <button data-m="af" class="sel">Afinar</button><button data-m="ac">Detectar</button><button data-m="di">Acordes</button><button data-m="pr">Práctica</button>
 </div>
@@ -296,61 +298,114 @@ const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 /* ---------- datos ---------- */
-const COURSES=[
- {n:1,name:'Mi',notes:[{l:'E5',f:659.26}]},
- {n:2,name:'La',notes:[{l:'A4',f:440.00}]},
- {n:3,name:'Mi',notes:[{l:'E5',f:659.26},{l:'E4',f:329.63}]},
- {n:4,name:'Do',notes:[{l:'C5',f:523.25}]},
- {n:5,name:'Sol',notes:[{l:'G4',f:392.00}]}
-];
 const LET=['C','C#','D','Eb','E','F','F#','G','G#','A','Bb','B'];
 const LAT=['Do','Do#','Re','Mib','Mi','Fa','Fa#','Sol','Sol#','La','Sib','Si'];
 const TYPES=[{s:'',n:'mayor',iv:[0,4,7]},{s:'m',n:'menor',iv:[0,3,7]},{s:'7',n:'séptima',iv:[0,4,7,10]},{s:'m7',n:'menor séptima',iv:[0,3,7,10]}];
-const latName=n=>{const r=LET.indexOf(n.replace(/(m7|m|7)$/,''));const t=TYPES.find(t=>t.s===n.slice(LET[r].length));return LAT[r]+' '+t.n};
-// Cuerdas en orden 5ª→1ª: Sol Do Mi La Mi.  f = traste, d = dedo (1 índice, 2 mayor, 3 anular, 4 meñique)
-const OPEN=[67,72,64,69,76];
-const DIC=[
- {n:'C', f:[0,0,0,3,0],d:[0,0,0,3,0]},
- {n:'C7',f:[0,0,0,1,0],d:[0,0,0,1,0]},
- {n:'Cm',f:[0,3,3,3,3],d:[0,1,1,1,1]},
- {n:'D', f:[2,2,2,0,2],d:[1,2,3,0,4]},
- {n:'Dm',f:[2,2,1,0,1],d:[3,4,1,0,2]},
- {n:'D7',f:[2,2,2,3,2],d:[1,1,1,2,1]},
- {n:'E', f:[1,4,0,2,0],d:[1,4,0,2,0]},
- {n:'Em',f:[0,4,0,2,0],d:[0,3,0,1,0]},
- {n:'E7',f:[1,2,0,2,0],d:[1,2,0,3,0]},
- {n:'F', f:[2,0,1,0,1],d:[3,0,1,0,2]},
- {n:'G', f:[0,2,3,2,3],d:[0,1,3,2,4]},
- {n:'G7',f:[0,2,1,2,1],d:[0,2,1,3,1]},
- {n:'Gm',f:[0,2,3,1,3],d:[0,2,3,1,4]},
- {n:'A', f:[2,1,0,0,0],d:[2,1,0,0,0]},
- {n:'Am',f:[2,0,0,0,0],d:[2,0,0,0,0]},
- {n:'A7',f:[0,1,0,0,0],d:[0,1,0,0,0]},
- {n:'Bm',f:[4,2,2,2,2],d:[3,1,1,1,1]},
- {n:'B7',f:[2,3,2,2,2],d:[1,2,1,1,1]}
-];
-const byName=Object.fromEntries(DIC.map(c=>[c.n,c]));
-const chordNotes=c=>{const s=new Set(c.f.map((x,i)=>(OPEN[i]+x)%12));return[...s].map(p=>LAT[p]).join(' · ')};
+const latName=n=>{const r=LET.indexOf(n.replace(/(m7|m|7)$/,'').replace('C#','C#'));const t=TYPES.find(t=>t.s===n.slice(LET[r].length));return LAT[r]+' '+t.n};
+// f = traste por cuerda (de la más grave a la más aguda, -1 = no se toca), d = dedo (1 índice, 2 mayor, 3 anular, 4 meñique)
+const INSTRUMENTS={
+ charango:{name:'Charango',lbl:['Sol','Do','Mi','La','Mi'],open:[67,72,64,69,76],fmin:250,fmax:1000,chordLo:240,
+  courses:[
+   {n:1,name:'Mi',notes:[{l:'E5',f:659.26}]},
+   {n:2,name:'La',notes:[{l:'A4',f:440.00}]},
+   {n:3,name:'Mi',notes:[{l:'E5',f:659.26},{l:'E4',f:329.63}]},
+   {n:4,name:'Do',notes:[{l:'C5',f:523.25}]},
+   {n:5,name:'Sol',notes:[{l:'G4',f:392.00}]}],
+  dic:[
+   {n:'C', f:[0,0,0,3,0],d:[0,0,0,3,0]},
+   {n:'C7',f:[0,0,0,1,0],d:[0,0,0,1,0]},
+   {n:'Cm',f:[0,3,3,3,3],d:[0,1,1,1,1]},
+   {n:'D', f:[2,2,2,0,2],d:[1,2,3,0,4]},
+   {n:'Dm',f:[2,2,1,0,1],d:[3,4,1,0,2]},
+   {n:'D7',f:[2,2,2,3,2],d:[1,1,1,2,1]},
+   {n:'E', f:[1,4,0,2,0],d:[1,4,0,2,0]},
+   {n:'Em',f:[0,4,0,2,0],d:[0,3,0,1,0]},
+   {n:'E7',f:[1,2,0,2,0],d:[1,2,0,3,0]},
+   {n:'F', f:[2,0,1,0,1],d:[3,0,1,0,2]},
+   {n:'G', f:[0,2,3,2,3],d:[0,1,3,2,4]},
+   {n:'G7',f:[0,2,1,2,1],d:[0,2,1,3,1]},
+   {n:'Gm',f:[0,2,3,1,3],d:[0,2,3,1,4]},
+   {n:'A', f:[2,1,0,0,0],d:[2,1,0,0,0]},
+   {n:'Am',f:[2,0,0,0,0],d:[2,0,0,0,0]},
+   {n:'A7',f:[0,1,0,0,0],d:[0,1,0,0,0]},
+   {n:'Bm',f:[4,2,2,2,2],d:[3,1,1,1,1]},
+   {n:'B7',f:[2,3,2,2,2],d:[1,2,1,1,1]}]},
+ violao:{name:'Guitarra · Violão',lbl:['Mi','La','Re','Sol','Si','Mi'],open:[40,45,50,55,59,64],fmin:70,fmax:420,chordLo:75,
+  courses:[
+   {n:1,name:'Mi',notes:[{l:'E4',f:329.63}]},
+   {n:2,name:'Si',notes:[{l:'B3',f:246.94}]},
+   {n:3,name:'Sol',notes:[{l:'G3',f:196.00}]},
+   {n:4,name:'Re',notes:[{l:'D3',f:146.83}]},
+   {n:5,name:'La',notes:[{l:'A2',f:110.00}]},
+   {n:6,name:'Mi',notes:[{l:'E2',f:82.41}]}],
+  dic:[
+   {n:'C', f:[-1,3,2,0,1,0],d:[0,3,2,0,1,0]},
+   {n:'C7',f:[-1,3,2,3,1,0],d:[0,3,2,4,1,0]},
+   {n:'Cm',f:[-1,3,5,5,4,3],d:[0,1,3,4,2,1]},
+   {n:'C#m',f:[-1,4,6,6,5,4],d:[0,1,3,4,2,1]},
+   {n:'D', f:[-1,-1,0,2,3,2],d:[0,0,0,1,3,2]},
+   {n:'Dm',f:[-1,-1,0,2,3,1],d:[0,0,0,2,3,1]},
+   {n:'D7',f:[-1,-1,0,2,1,2],d:[0,0,0,2,1,3]},
+   {n:'Dm7',f:[-1,-1,0,2,1,1],d:[0,0,0,2,1,1]},
+   {n:'E', f:[0,2,2,1,0,0],d:[0,2,3,1,0,0]},
+   {n:'Em',f:[0,2,2,0,0,0],d:[0,2,3,0,0,0]},
+   {n:'E7',f:[0,2,0,1,0,0],d:[0,2,0,1,0,0]},
+   {n:'Em7',f:[0,2,0,0,0,0],d:[0,2,0,0,0,0]},
+   {n:'F', f:[1,3,3,2,1,1],d:[1,3,4,2,1,1]},
+   {n:'F#m',f:[2,4,4,2,2,2],d:[1,3,4,1,1,1]},
+   {n:'G', f:[3,2,0,0,0,3],d:[2,1,0,0,0,3]},
+   {n:'G7',f:[3,2,0,0,0,1],d:[3,2,0,0,0,1]},
+   {n:'Gm',f:[3,5,5,3,3,3],d:[1,3,4,1,1,1]},
+   {n:'A', f:[-1,0,2,2,2,0],d:[0,0,1,2,3,0]},
+   {n:'Am',f:[-1,0,2,2,1,0],d:[0,0,2,3,1,0]},
+   {n:'A7',f:[-1,0,2,0,2,0],d:[0,0,2,0,3,0]},
+   {n:'Am7',f:[-1,0,2,0,1,0],d:[0,0,2,0,1,0]},
+   {n:'Bb',f:[-1,1,3,3,3,1],d:[0,1,2,3,4,1]},
+   {n:'B', f:[-1,2,4,4,4,2],d:[0,1,2,3,4,1]},
+   {n:'Bm',f:[-1,2,4,4,3,2],d:[0,1,3,4,2,1]},
+   {n:'B7',f:[-1,2,1,2,0,2],d:[0,2,1,3,0,4]}]}
+};
+let instId=store.get('inst','charango');if(!INSTRUMENTS[instId])instId='charango';
+let INST,COURSES,OPEN,DIC,byName;
+function loadInst(){INST=INSTRUMENTS[instId];COURSES=INST.courses;OPEN=INST.open;DIC=INST.dic;byName=Object.fromEntries(DIC.map(c=>[c.n,c]))}
+loadInst();
+const chordNotes=c=>{const s=new Set(c.f.map((x,i)=>x<0?-1:(OPEN[i]+x)%12).filter(x=>x>=0));return[...s].map(p=>LAT[p]).join(' · ')};
 
 /* ---------- dibujo del acorde ---------- */
 function diagram(c,small){
- const X=i=>34+i*33,Y=j=>46+j*44,F=4;
+ const N=c.f.length,X=i=>34+i*(132/(N-1)),Y=j=>46+j*44,F=4,R=N>5?13:15;
+ const used=c.f.filter(x=>x>0),mx=Math.max(0,...used),base=mx>4?Math.min(...used):1;
+ const fy=fr=>Y(fr-base+1)-22;
  let s=`<svg class="diag" viewBox="0 0 200 ${small?236:262}" role="img" aria-label="${c.n}">`;
- for(let j=0;j<=F;j++)s+=`<line x1="${X(0)}" x2="${X(4)}" y1="${Y(j)}" y2="${Y(j)}" stroke="#8a8178" stroke-width="${j?2:7}"/>`;
- for(let i=0;i<5;i++)s+=`<line x1="${X(i)}" x2="${X(i)}" y1="${Y(0)}" y2="${Y(F)}" stroke="#f4efe6" stroke-width="2.5"/>`;
+ for(let j=0;j<=F;j++)s+=`<line x1="${X(0)}" x2="${X(N-1)}" y1="${Y(j)}" y2="${Y(j)}" stroke="#8a8178" stroke-width="${j||base>1?2:7}"/>`;
+ for(let i=0;i<N;i++)s+=`<line x1="${X(i)}" x2="${X(i)}" y1="${Y(0)}" y2="${Y(F)}" stroke="#f4efe6" stroke-width="${N>5?2:2.5}"/>`;
+ if(base>1)s+=`<text x="${X(0)-14}" y="${Y(0)+28}" text-anchor="end" font-size="17" font-weight="700" fill="#f4efe6">${base}ª</text>`;
  // cejillas
  const seen={};
- c.d.forEach((d,i)=>{if(d&&c.f[i]){const k=d+'-'+c.f[i];(seen[k]=seen[k]||[]).push(i)}});
+ c.d.forEach((d,i)=>{if(d&&c.f[i]>0){const k=d+'-'+c.f[i];(seen[k]=seen[k]||[]).push(i)}});
  for(const k in seen){const a=seen[k];if(a.length<2)continue;const fr=+k.split('-')[1],lo=Math.min(...a),hi=Math.max(...a);
   let ok=true;for(let i=lo;i<=hi;i++)if(c.f[i]<fr)ok=false;
-  if(ok)s+=`<rect x="${X(lo)-15}" y="${Y(fr)-22-15}" width="${X(hi)-X(lo)+30}" height="30" rx="15" fill="#ffd400"/>`;}
+  if(ok)s+=`<rect x="${X(lo)-R}" y="${fy(fr)-R}" width="${X(hi)-X(lo)+2*R}" height="${2*R}" rx="${R}" fill="#ffd400"/>`;}
  c.f.forEach((fr,i)=>{
-  if(fr===0)s+=`<circle cx="${X(i)}" cy="24" r="9" fill="none" stroke="#f4efe6" stroke-width="2.5"/>`;
-  else s+=`<circle cx="${X(i)}" cy="${Y(fr)-22}" r="15" fill="#ffd400"/><text x="${X(i)}" y="${Y(fr)-22+7}" text-anchor="middle" font-size="20" font-weight="800" fill="#14110f">${c.d[i]}</text>`;
+  if(fr===0)s+=`<circle cx="${X(i)}" cy="24" r="8" fill="none" stroke="#f4efe6" stroke-width="2.5"/>`;
+  else if(fr<0)s+=`<text x="${X(i)}" y="31" text-anchor="middle" font-size="20" font-weight="700" fill="#8a8178">×</text>`;
+  else s+=`<circle cx="${X(i)}" cy="${fy(fr)}" r="${R}" fill="#ffd400"/><text x="${X(i)}" y="${fy(fr)+7}" text-anchor="middle" font-size="${N>5?18:20}" font-weight="800" fill="#14110f">${c.d[i]}</text>`;
  });
- if(!small)['Sol','Do','Mi','La','Mi'].forEach((n,i)=>s+=`<text x="${X(i)}" y="252" text-anchor="middle" font-size="14" fill="#8a8178">${n}</text>`);
+ if(!small)INST.lbl.forEach((n,i)=>s+=`<text x="${X(i)}" y="252" text-anchor="middle" font-size="${N>5?12:14}" fill="#8a8178">${n}</text>`);
  return s+'</svg>';
 }
+
+/* ---------- instrumento ---------- */
+function markInst(){for(const b of $('inst').children)b.classList.toggle('sel',b.dataset.i===instId);document.querySelector('#start h1').textContent=INST.name}
+$('inst').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.i===instId)return;
+ stopPractice();stopSong();
+ cfg.chordsBy=cfg.chordsBy||{};cfg.chordsBy[instId]=cfg.chords;
+ instId=b.dataset.i;store.set('inst',instId);loadInst();
+ cfg.chords=(cfg.chordsBy[instId]||['Am','Dm','E7','G','C']).filter(n=>byName[n]);save();
+ locked=null;$('hint').textContent='Tocá un número para fijar esa cuerda';idle();hist=[];disp=0;chroma.fill(0);
+ renderStrings();renderDict();renderPChords();renderEChips();markCfg();markInst();dIdx=0;dGo(0,false);
+ if(!$('sPlay').classList.contains('hide'))showList();
+});
 
 /* ---------- modos ---------- */
 let mode='af';
@@ -377,7 +432,8 @@ function markTol(){
 markTol();
 tolEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;TOL=+b.dataset.t;markTol();store.set('tol2',TOL)});
 const sEl=$('strings');
-sEl.innerHTML=COURSES.map(c=>`<button class="s" data-n="${c.n}"><b>${c.n}</b><span>${c.name}</span></button>`).join('');
+function renderStrings(){sEl.style.setProperty('--n',COURSES.length);sEl.innerHTML=[...COURSES].sort((a,b)=>b.n-a.n).map(c=>`<button class="s" data-n="${c.n}"><b>${c.n}</b><span>${c.name}</span></button>`).join('')}
+renderStrings();
 sEl.addEventListener('click',e=>{
  const b=e.target.closest('.s');if(!b)return;
  const n=+b.dataset.n;locked=(locked===n)?null:n;
@@ -414,7 +470,7 @@ for(let r=0;r<12;r++)for(const t of TYPES){
 const chroma=new Float32Array(12);
 function frameChroma(db,binHz){
  const c=new Float32Array(12);
- const lo=Math.ceil(240/binHz),hi=Math.floor(1400/binHz);
+ const lo=Math.ceil(INST.chordLo/binHz),hi=Math.floor(1400/binHz);
  let mx=-200;for(let k=lo;k<=hi;k++)if(db[k]>mx)mx=db[k];
  for(let k=lo+1;k<hi;k++){
   const v=db[k];if(v<mx-30||v<db[k-1]||v<db[k+1])continue;
@@ -493,7 +549,7 @@ function show(r,f){
  else if(abs<=TOL){if(!okSince)okSince=now;if(now-okSince>150)isOk=true}
  else okSince=0;
  const near=abs<=TOL+10,col=isOk?'var(--ok)':(d<0?'var(--low)':'var(--high)');
- $('cuerda').textContent=`Cuerda ${r.c.n}`+(r.c.n===3?(r.nt.l==='E4'?' · grave':' · aguda'):'');
+ $('cuerda').textContent=`Cuerda ${r.c.n}`+(instId==='charango'&&r.c.n===3?(r.nt.l==='E4'?' · grave':' · aguda'):'');
  $('nota').textContent=r.c.name;$('nota').style.color=col;
  $('arrow').textContent=isOk?'✓':(d<0?'▲':'▼');$('arrow').style.color=col;
  $('accion').textContent=isOk?'¡AFINADA!':(near?(d<0?'casi… subí un poquito':'casi… bajá un poquito'):(d<0?'SUBÍ (apretá)':'BAJÁ (aflojá)'));
@@ -527,11 +583,41 @@ function refine(x,sr,f){
  return sr/(nd[bi].t+sh);
 }
 let dbgT=0;
+// Guitarra: las cuerdas graves suenan más fuerte en sus armónicos que en la nota misma (el micrófono del
+// teléfono capta poco los graves). Probamos si el pico más fuerte es el 1º, 2º, 3º o 4º armónico de una cuerda.
+const mag=db=>Math.pow(10,db/20);
+function detectGuitar(rms,floor,bin,sr){
+ let est=null,shown=null;
+ const harmScore=f0=>{let s=0;for(let h=1;h<=6;h++){const fh=f0*h;if(fh>2000)break;const q=peakIn(fbuf,bin,fh*0.98,fh*1.02);s+=Math.max(0,q.db-floor)}return s};
+ if(locked){
+  const nt=COURSES[locked-1].notes[0];let best=null;
+  for(let h=1;h<=4;h++){const q=peakIn(fbuf,bin,nt.f*h*0.9,nt.f*h*1.1);if(!best||q.db>best.db)best={f:q.f/h,db:q.db}}
+  if(best.db<floor+12)return null;est=best.f;shown=best;
+ }else{
+  const P=peakIn(fbuf,bin,70,1000);shown=P;
+  if(P.db<floor+12)return null;
+  const cand=[];
+  for(let k=1;k<=4;k++){const f0=P.f/k;if(f0<INST.fmin||f0>INST.fmax)continue;
+   const near=COURSES.some(c=>Math.abs(cents(f0,c.notes[0].f))<300);if(!near)continue;
+   const fund=peakIn(fbuf,bin,f0*0.97,f0*1.03);
+   cand.push({f0,k,sc:harmScore(f0),fund:fund.db-floor})}
+  if(!cand.length)return null;
+  const top=Math.max(...cand.map(c=>c.sc));
+  // la más grave que explique bien los armónicos y cuya nota fundamental se oiga algo
+  const ok=cand.filter(c=>c.sc>=top*0.75&&(c.k===1||c.fund>8)).sort((a,b)=>a.f0-b.f0);
+  est=(ok[0]||cand.sort((a,b)=>b.sc-a.sc)[0]).f0;
+ }
+ const now=performance.now();
+ if(now-dbgT>150){dbgT=now;$('dbg').textContent=`Escucho ${est.toFixed(1)} Hz · fuerza ${Math.max(0,Math.round(shown.db-floor))} · volumen ${Math.round(rms*1000)}`}
+ const x=buf.subarray(buf.length-4096),r=refine(x,sr,est);
+ return (r&&Math.abs(cents(r,est))<30)?r:est;
+}
 function detectPitch(rms){
  an.getFloatFrequencyData(fbuf);
  const sr=ctx.sampleRate,bin=sr/an.fftSize;
- let fl=[],k1=Math.floor(250/bin),k2=Math.ceil(1500/bin);for(let k=k1;k<k2;k++)fl.push(fbuf[k]);
+ let fl=[],k1=Math.floor((instId==='charango'?250:70)/bin),k2=Math.ceil(1500/bin);for(let k=k1;k<k2;k++)fl.push(fbuf[k]);
  const floor=median(fl);
+ if(instId!=='charango')return detectGuitar(rms,floor,bin,sr);
  let pk;
  if(locked){
   let best=null;for(const nt of COURSES[locked-1].notes){const q=peakIn(fbuf,bin,nt.f*0.87,nt.f*1.15);if(!best||q.db>best.db)best=q}
@@ -553,7 +639,7 @@ function detectPitch(rms){
 function tunerStep(now,rms){
  if(rms>0.0008&&now-onset>150){
   const f=detectPitch(rms);
-  if(f&&f>250&&f<1000){
+  if(f&&f>INST.fmin&&f<INST.fmax){
    if(hist.length&&Math.abs(cents(f,median(hist)))>60){if(++odd>=4){hist=[];odd=0}}else odd=0;
    if(!odd){
     hist.push(f);if(hist.length>30)hist.shift();
@@ -615,8 +701,11 @@ function loop(){
 /* ---------- diccionario ---------- */
 let dIdx=0;
 const dS=$('dScroll');
-dS.innerHTML=DIC.map(c=>`<div class="card"><div class="cName">${c.n}</div><div class="cLat">${latName(c.n)}</div>${diagram(c)}<div class="cNotes">${chordNotes(c)}</div></div>`).join('');
-$('dChips').innerHTML=DIC.map((c,i)=>`<button class="chip" data-i="${i}">${c.n}</button>`).join('');
+function renderDict(){
+ dS.innerHTML=DIC.map(c=>`<div class="card"><div class="cName">${c.n}</div><div class="cLat">${latName(c.n)}</div>${diagram(c)}<div class="cNotes">${chordNotes(c)}</div></div>`).join('');
+ $('dChips').innerHTML=DIC.map((c,i)=>`<button class="chip" data-i="${i}">${c.n}</button>`).join('');
+}
+renderDict();
 function dMark(){
  $('dPos').textContent=`${dIdx+1} de ${DIC.length}`;
  for(const b of $('dChips').children){const on=+b.dataset.i===dIdx;b.classList.toggle('sel',on);if(on)b.scrollIntoView({inline:'nearest',block:'nearest'})}
@@ -647,7 +736,9 @@ function renderPats(){
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cfg=Object.assign({chords:['Am','Dm','E7','G','C'],order:'rand',bpm:70,bpc:4,pat:'pulso',snd:'click'},store.get('practica',{}));
 const save=()=>store.set('practica',cfg);
-$('pChords').innerHTML=DIC.map(c=>`<button class="chip" data-n="${c.n}">${c.n}</button>`).join('');
+cfg.chords=cfg.chords.filter(n=>byName[n]);
+const renderPChords=()=>{$('pChords').innerHTML=DIC.map(c=>`<button class="chip" data-n="${c.n}">${c.n}</button>`).join('')};
+renderPChords();
 renderPats();
 function markCfg(){
  for(const b of $('pChords').children)b.classList.toggle('sel',cfg.chords.includes(b.dataset.n));
@@ -711,7 +802,7 @@ function click(t,acc){
 }
 function strum(t,c,up){
  if(!useAudio)return;
- const mids=[];c.f.forEach((fr,i)=>{mids.push(OPEN[i]+fr);if(i===2)mids.push(OPEN[i]+12+fr)});
+ const mids=[];c.f.forEach((fr,i)=>{if(fr<0)return;mids.push(OPEN[i]+fr);if(instId==='charango'&&i===2)mids.push(OPEN[i]+12+fr)});
  if(up)mids.reverse();
  mids.forEach((m,k)=>{
   const tt=t+k*0.012,o=ctx.createOscillator(),g=ctx.createGain(),lp=ctx.createBiquadFilter();
@@ -859,7 +950,8 @@ $('sNew').addEventListener('click',()=>openEditor(-1));
 /* editor */
 let editIdx=-1;
 renderPats();
-$('eChips').innerHTML=DIC.map(c=>`<button class="chip" type="button">${c.n}</button>`).join('');
+const renderEChips=()=>{$('eChips').innerHTML=DIC.map(c=>`<button class="chip" type="button">${c.n}</button>`).join('')};
+renderEChips();
 $('eChips').addEventListener('pointerdown',e=>{if(e.target.closest('.chip'))e.preventDefault()}); // no cierra el teclado
 $('eChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;
  const ta=$('eText'),a=ta.selectionStart??ta.value.length,z=ta.selectionEnd??a,ins='['+b.textContent+']';
@@ -975,6 +1067,7 @@ function stopSong(){
 }
 
 $('pGo').addEventListener('click',()=>{if(cfg.chords.length>=2)startPractice()});
+markInst();
 $('pStop').addEventListener('click',stopPractice);
 
 // sin service worker: se borran los que hayan quedado de versiones viejas
