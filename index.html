@@ -38,7 +38,7 @@ button{font:inherit;color:var(--ink);cursor:pointer}
 #hint{text-align:center;color:var(--dim);font-size:15px}
 #cuerda{font-size:28px;color:var(--dim)}
 #nota{font-size:min(26vw,130px);font-weight:800;line-height:1}
-#arrow{font-size:min(26vw,120px);line-height:1;height:1em;font-weight:900}
+#arrow{font-size:min(26vw,120px);line-height:1;height:1em;font-weight:900;transition:transform .15s}
 #accion{font-size:clamp(26px,8vw,40px);font-weight:800;min-height:1.2em}
 #hz{font-size:clamp(26px,7.5vw,38px);font-variant-numeric:tabular-nums}
 #hz small{font-size:.55em;color:var(--dim);display:block}
@@ -155,7 +155,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--chord)}
  <button id="go">Empezar</button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 15 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
+ <p style="font-size:14px;color:var(--dim)">versión 16 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
 </div>
 
 <div id="inst" class="seg"><button data-i="charango">Charango</button><button data-i="violao">Guitarra · Violão</button></div>
@@ -551,8 +551,8 @@ function show(r,f){
  const near=abs<=TOL+10,col=isOk?'var(--ok)':(d<0?'var(--low)':'var(--high)');
  $('cuerda').textContent=`Cuerda ${r.c.n}`+(instId==='charango'&&r.c.n===3?(r.nt.l==='E4'?' · grave':' · aguda'):'');
  $('nota').textContent=r.c.name;$('nota').style.color=col;
- $('arrow').textContent=isOk?'✓':(d<0?'▲':'▼');$('arrow').style.color=col;
- $('accion').textContent=isOk?'¡AFINADA!':(near?(d<0?'casi… subí un poquito':'casi… bajá un poquito'):(d<0?'SUBÍ (apretá)':'BAJÁ (aflojá)'));
+ $('arrow').textContent=isOk?'✓':(d<0?'▲':'▼');$('arrow').style.color=col;$('arrow').style.transform=!isOk&&near?'scale(.6)':'';
+ $('accion').textContent=isOk?'OK':''; // solo la flecha: sin texto, sirve en cualquier idioma
  $('accion').style.color=col;
  $('hz').innerHTML=`${f.toFixed(1)} Hz<small>objetivo ${r.nt.f.toFixed(1)} Hz · ${d>0?'+':''}${Math.round(d)} cents</small>`;
  const n=$('needle');n.style.left=(50+Math.max(-50,Math.min(50,d)))+'%';n.style.background=col;
