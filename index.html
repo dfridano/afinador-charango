@@ -155,7 +155,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--chord)}
  <button id="go">Empezar</button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 16 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
+ <p style="font-size:14px;color:var(--dim)">versión 17 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
 </div>
 
 <div id="inst" class="seg"><button data-i="charango">Charango</button><button data-i="violao">Guitarra · Violão</button></div>
@@ -524,7 +524,18 @@ function stopMic(){
 function stopAudio(){running=false;cancelAnimationFrame(raf);stopMic()}
 function showStart(msg){stopAudio();$('go').textContent='Continuar';$('err').textContent=msg||'';$('start').style.display='flex'}
 function wake(){try{navigator.wakeLock?.request('screen').catch(()=>{})}catch(e){}}
-$('upd').addEventListener('click',()=>{location.replace(location.pathname+'?v='+Date.now())});
+// Pide a GitHub el último cambio publicado y abre esa versión exacta (sin esperar la copia guardada).
+// Mismo sitio (raw.githack.com), así las canciones y rasguidos guardados se mantienen.
+$('upd').addEventListener('click',async()=>{
+ const b=$('upd');b.textContent='buscando…';
+ try{
+  const r=await fetch('https://api.github.com/repos/dfridano/afinador-charango/commits/main',{cache:'no-store',headers:{Accept:'application/vnd.github.sha'}});
+  if(!r.ok)throw 0;const sha=(await r.text()).trim();
+  if(!/^[0-9a-f]{40}$/.test(sha))throw 0;
+  if(location.pathname.includes(sha)){b.textContent='ya tenés la última';return}
+  location.replace('https://raw.githack.com/dfridano/afinador-charango/'+sha+'/index.html');
+ }catch(e){b.textContent='sin conexión, probá de nuevo'}
+});
 $('go').addEventListener('click',()=>{unlockPlay();if(needsMic())start();else{$('start').style.display='none';wake()}});
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){stopPractice();stopSong();idle();return}
