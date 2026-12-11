@@ -155,7 +155,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--chord)}
  <button id="go">Empezar</button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 17 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
+ <p style="font-size:14px;color:var(--dim)">versión 18 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
 </div>
 
 <div id="inst" class="seg"><button data-i="charango">Charango</button><button data-i="violao">Guitarra · Violão</button></div>
@@ -607,16 +607,17 @@ function detectGuitar(rms,floor,bin,sr){
  }else{
   const P=peakIn(fbuf,bin,70,1000);shown=P;
   if(P.db<floor+12)return null;
-  const cand=[];
-  for(let k=1;k<=4;k++){const f0=P.f/k;if(f0<INST.fmin||f0>INST.fmax)continue;
-   const near=COURSES.some(c=>Math.abs(cents(f0,c.notes[0].f))<300);if(!near)continue;
-   const fund=peakIn(fbuf,bin,f0*0.97,f0*1.03);
-   cand.push({f0,k,sc:harmScore(f0),fund:fund.db-floor})}
-  if(!cand.length)return null;
-  const top=Math.max(...cand.map(c=>c.sc));
-  // la más grave que explique bien los armónicos y cuya nota fundamental se oiga algo
-  const ok=cand.filter(c=>c.sc>=top*0.75&&(c.k===1||c.fund>8)).sort((a,b)=>a.f0-b.f0);
-  est=(ok[0]||cand.sort((a,b)=>b.sc-a.sc)[0]).f0;
+  // ¿El pico P es la nota o su 2º/3º/4º armónico? Si P = k·f0, en f0·h (con h no múltiplo de k)
+  // también tiene que haber picos: esos armónicos "impares" solo existen si la nota real es f0.
+  const lim=Math.max(floor+10,P.db-20),gcd=(a,b)=>b?gcd(b,a%b):a;
+  const has=f=>f<2200&&peakIn(fbuf,bin,f*0.985,f*1.015).db>lim;
+  est=P.f;
+  for(let k=4;k>=2;k--){const f0=P.f/k;if(f0<INST.fmin||f0>INST.fmax)continue;
+   if(!COURSES.some(c=>Math.abs(cents(f0,c.notes[0].f))<(k===2?300:150)))continue;
+   // armónicos que solo puede tener la nota f0 (no P ni sus divisores): h coprimo con k.
+   // Exigimos los vecinos de P (k-1 y k+1), que en una cuerda real siempre suenan fuerte.
+   const ok=k===2?has(f0*3)&&(has(f0)||has(f0*5)):has(f0*(k-1))&&has(f0*(k+1));
+   if(ok){est=f0;break}}
  }
  const now=performance.now();
  if(now-dbgT>150){dbgT=now;$('dbg').textContent=`Escucho ${est.toFixed(1)} Hz · fuerza ${Math.max(0,Math.round(shown.db-floor))} · volumen ${Math.round(rms*1000)}`}
