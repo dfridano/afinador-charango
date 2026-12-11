@@ -42,7 +42,9 @@ button{font:inherit;color:var(--ink);cursor:pointer}
 #accion{font-size:clamp(26px,8vw,40px);font-weight:800;min-height:1.2em}
 #hz{font-size:clamp(26px,7.5vw,38px);font-variant-numeric:tabular-nums}
 #hz small{font-size:.55em;color:var(--dim);display:block}
-#ref{background:var(--card);border:2px solid #3a322b;border-radius:14px;font-size:22px;font-weight:700;padding:12px 22px;margin-top:6px}
+#v-af .main{position:relative}
+#ref{position:absolute;right:0;top:50%;transform:translateY(-50%);width:76px;height:76px;border-radius:50%;background:var(--card);border:2px solid #3a322b;font-size:30px;font-weight:800;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0}
+#ref small{font-size:14px;font-weight:700;margin-top:2px}
 #ref.on{border-color:var(--chord);color:var(--chord)}
 #meter{position:relative;height:46px;background:var(--card);border-radius:12px;overflow:hidden;flex:none}
 #zone{position:absolute;top:0;bottom:0;background:#1f4a32;transition:all .2s}
@@ -157,7 +159,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--chord)}
  <button id="go">Empezar</button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 19 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
+ <p style="font-size:14px;color:var(--dim)">versión 20 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
 </div>
 
 <div id="inst" class="seg"><button data-i="charango">Charango</button><button data-i="violao">Guitarra · Violão</button></div>
@@ -175,7 +177,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--chord)}
   <div id="arrow"></div>
   <div id="accion"></div>
   <div id="hz">– Hz<small>&nbsp;</small></div>
-  <button id="ref" class="hide">♪ Escuchar</button>
+  <button id="ref" class="hide" aria-label="Escuchar la nota">♪</button>
  </div>
  <div id="meter"><div id="zone"></div><div class="mid"></div><div id="needle"></div></div>
  <div id="lbl"><span>▼ grave</span><span>agudo ▲</span></div>
@@ -601,6 +603,34 @@ let dbgT=0;
 // Guitarra: las cuerdas graves suenan más fuerte en sus armónicos que en la nota misma (el micrófono del
 // teléfono capta poco los graves). Probamos si el pico más fuerte es el 1º, 2º, 3º o 4º armónico de una cuerda.
 const mag=db=>Math.pow(10,db/20);
+// Guitarra (método 2): periodicidad de la forma de onda (YIN). La onda se repite cada período de la nota
+// aunque el micrófono no capte la fundamental, así que no depende de los armónicos.
+const ds=new Float32Array(3072);
+function detectGuitarYin(rms,floor,bin,sr){
+ const N=buf.length;for(let i=0;i<ds.length;i++){const j=N-2*ds.length+2*i;ds[i]=(buf[j]+buf[j+1])*0.5} // 24 kHz
+ const r=sr/2,W=1536,t1=Math.floor(r/440),t2=Math.min(ds.length-W-2,Math.ceil(r/66));
+ const d=new Float32Array(t2+2);let run=0;d[0]=1;
+ for(let t=1;t<=t2+1;t++){let s=0;for(let i=0;i<W;i++){const x=ds[i]-ds[i+t];s+=x*x}run+=s;d[t]=run?s*t/run:1}
+ let gmin=1;for(let t=t1;t<=t2;t++)if(d[t]<gmin)gmin=d[t];
+ const dmin=(f,w=0.03)=>{const P=r/f;let bt=-1;for(let t=Math.max(t1,Math.floor(P*(1-w)));t<=Math.min(t2,Math.ceil(P*(1+w)));t++)if(bt<0||d[t]<d[bt])bt=t;return bt<0?null:{t:bt,v:d[bt]}};
+ const interp=t=>{const a=d[t-1],b=d[t],c=d[t+1],den=a+c-2*b;return r/(t+(den?(a-c)/(2*den):0))};
+ let est;
+ if(locked){ // cuerda fijada: el mínimo más cercano a esa nota
+  const m=dmin(COURSES[locked-1].notes[0].f,0.15);if(!m||m.v>0.5)return null;est=interp(m.t);
+ }else{
+  // candidatos: el pico más fuerte del espectro es la nota o su 2º/3º/4º armónico.
+  // Gana el que tenga la onda más periódica; ante empate, el más agudo (evita bajar una octava de más).
+  const P=peakIn(fbuf,bin,70,1000);if(P.db<floor+12)return null;
+  const c=[];for(let k=1;k<=4;k++){const f0=P.f/k;if(f0<66||f0>440)continue;const m=dmin(f0);if(m)c.push({k,m})}
+  if(!c.length)return null;
+  const best=Math.min(...c.map(x=>x.m.v));if(best>0.5)return null;
+  const ch=c.find(x=>x.m.v<=best+0.1);est=interp(ch.m.t);
+ }
+ const now=performance.now();
+ if(now-dbgT>150){dbgT=now;$('dbg').textContent=`Escucho ${est.toFixed(1)} Hz · claridad ${Math.round((1-gmin)*100)} · volumen ${Math.round(rms*1000)}`}
+ const x=buf.subarray(buf.length-4096),rf=refine(x,sr,est);
+ return (rf&&Math.abs(cents(rf,est))<30)?rf:est;
+}
 function detectGuitar(rms,floor,bin,sr){
  let est=null,shown=null;
  const harmScore=f0=>{let s=0;for(let h=1;h<=6;h++){const fh=f0*h;if(fh>2000)break;const q=peakIn(fbuf,bin,fh*0.98,fh*1.02);s+=Math.max(0,q.db-floor)}return s};
@@ -633,7 +663,7 @@ function detectPitch(rms){
  const sr=ctx.sampleRate,bin=sr/an.fftSize;
  let fl=[],k1=Math.floor((instId==='charango'?250:70)/bin),k2=Math.ceil(1500/bin);for(let k=k1;k<k2;k++)fl.push(fbuf[k]);
  const floor=median(fl);
- if(instId!=='charango')return detectGuitar(rms,floor,bin,sr);
+ if(instId!=='charango')return detectGuitarYin(rms,floor,bin,sr);
  let pk;
  if(locked){
   let best=null;for(const nt of COURSES[locked-1].notes){const q=peakIn(fbuf,bin,nt.f*0.87,nt.f*1.15);if(!best||q.db>best.db)best=q}
@@ -656,22 +686,27 @@ function detectPitch(rms){
 let refCourse=null,refNote=null,refPlaying=false,refStop=null;
 function setRefCourse(c,nt){
  refCourse=c;refNote=nt||null;const b=$('ref');b.classList.remove('hide');
- if(!refPlaying)b.textContent='♪ Escuchar '+c.name;
+ if(!refPlaying)b.innerHTML='♪<small>'+c.name+'</small>';
 }
 function playRef(){
  if(refPlaying){refStop?.();return}
  if(!refCourse)return;
- getCtx();const t=ctx.currentTime+0.03,dur=3.5,out=ctx.createGain();out.gain.value=0.9;out.connect(ctx.destination);
+ // el iPhone baja mucho el volumen mientras el micrófono está abierto: lo cerramos mientras suena el tono
+ stopMic();running=false;cancelAnimationFrame(raf);
+ getCtx();const t=ctx.currentTime+0.12,dur=3.5;
+ const comp=ctx.createDynamicsCompressor();comp.threshold.value=-24;comp.ratio.value=6;comp.attack.value=0.003;comp.release.value=0.2;
+ const out=ctx.createGain();out.gain.value=1.6;comp.connect(out).connect(ctx.destination);
  // en la 3ª del charango suenan las dos (Mi grave y agudo)
  const freqs=refNote&&!(instId==='charango'&&refCourse.n===3)?[refNote.f]:refCourse.notes.map(n=>n.f);
  const nodes=[];
- for(const f0 of freqs)[1,0.5,0.3,0.18].forEach((a,i)=>{ // armónicos: los parlantes del teléfono no dan los graves solos
-  const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f0*(i+1);
-  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(0.12*a/freqs.length,t+0.04);
-  g.gain.setValueAtTime(0.12*a/freqs.length,t+dur-0.6);g.gain.linearRampToValueAtTime(0,t+dur);
-  o.connect(g).connect(out);o.start(t);o.stop(t+dur+0.05);nodes.push(o)});
- refPlaying=true;const b=$('ref');b.classList.add('on');b.textContent='■ '+refCourse.name;
- const end=()=>{if(!refPlaying)return;refPlaying=false;b.classList.remove('on');b.textContent='♪ Escuchar '+refCourse.name;hist=[];disp=0};
+ for(const f0 of freqs){ // onda rica en armónicos: los parlantes del teléfono no dan los graves solos
+  const o=ctx.createOscillator(),lp=ctx.createBiquadFilter(),g=ctx.createGain();
+  o.type='sawtooth';o.frequency.value=f0;lp.type='lowpass';lp.frequency.value=Math.min(4000,f0*10);
+  const v=0.5/freqs.length;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+0.03);
+  g.gain.setValueAtTime(v,t+dur-0.6);g.gain.linearRampToValueAtTime(0,t+dur);
+  o.connect(lp).connect(g).connect(comp);o.start(t);o.stop(t+dur+0.05);nodes.push(o)}
+ refPlaying=true;const b=$('ref');b.classList.add('on');b.innerHTML='■<small>'+refCourse.name+'</small>';
+ const end=()=>{if(!refPlaying)return;refPlaying=false;b.classList.remove('on');b.innerHTML='♪<small>'+refCourse.name+'</small>';hist=[];disp=0;if(needsMic())start()};
  refStop=()=>{try{out.gain.cancelScheduledValues(ctx.currentTime);out.gain.setTargetAtTime(0,ctx.currentTime,0.03)}catch(e){}setTimeout(end,150)};
  setTimeout(end,dur*1000+100);
 }
