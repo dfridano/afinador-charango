@@ -42,6 +42,8 @@ button{font:inherit;color:var(--ink);cursor:pointer}
 #accion{font-size:clamp(26px,8vw,40px);font-weight:800;min-height:1.2em}
 #hz{font-size:clamp(26px,7.5vw,38px);font-variant-numeric:tabular-nums}
 #hz small{font-size:.55em;color:var(--dim);display:block}
+#ref{background:var(--card);border:2px solid #3a322b;border-radius:14px;font-size:22px;font-weight:700;padding:12px 22px;margin-top:6px}
+#ref.on{border-color:var(--chord);color:var(--chord)}
 #meter{position:relative;height:46px;background:var(--card);border-radius:12px;overflow:hidden;flex:none}
 #zone{position:absolute;top:0;bottom:0;background:#1f4a32;transition:all .2s}
 #meter .mid{position:absolute;left:50%;top:0;bottom:0;width:3px;margin-left:-1.5px;background:var(--ok)}
@@ -155,7 +157,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--chord)}
  <button id="go">Empezar</button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 18 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
+ <p style="font-size:14px;color:var(--dim)">versión 19 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
 </div>
 
 <div id="inst" class="seg"><button data-i="charango">Charango</button><button data-i="violao">Guitarra · Violão</button></div>
@@ -173,6 +175,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--chord)}
   <div id="arrow"></div>
   <div id="accion"></div>
   <div id="hz">– Hz<small>&nbsp;</small></div>
+  <button id="ref" class="hide">♪ Escuchar</button>
  </div>
  <div id="meter"><div id="zone"></div><div class="mid"></div><div id="needle"></div></div>
  <div id="lbl"><span>▼ grave</span><span>agudo ▲</span></div>
@@ -403,7 +406,7 @@ $('inst').addEventListener('click',e=>{const b=e.target.closest('button');if(!b|
  instId=b.dataset.i;store.set('inst',instId);loadInst();
  cfg.chords=(cfg.chordsBy[instId]||['Am','Dm','E7','G','C']).filter(n=>byName[n]);save();
  locked=null;$('hint').textContent='Tocá un número para fijar esa cuerda';idle();hist=[];disp=0;chroma.fill(0);
- renderStrings();renderDict();renderPChords();renderEChips();markCfg();markInst();dIdx=0;dGo(0,false);
+ refCourse=null;$('ref').classList.add('hide');renderStrings();renderDict();renderPChords();renderEChips();markCfg();markInst();dIdx=0;dGo(0,false);
  if(!$('sPlay').classList.contains('hide'))showList();
 });
 
@@ -436,7 +439,7 @@ function renderStrings(){sEl.style.setProperty('--n',COURSES.length);sEl.innerHT
 renderStrings();
 sEl.addEventListener('click',e=>{
  const b=e.target.closest('.s');if(!b)return;
- const n=+b.dataset.n;locked=(locked===n)?null:n;
+ const n=+b.dataset.n;locked=(locked===n)?null:n;if(locked)setRefCourse(COURSES[locked-1]);
  for(const x of sEl.children)x.classList.toggle('lock',+x.dataset.n===locked);
  $('hint').textContent=locked?`Cuerda ${locked} fijada · tocá de nuevo para automático`:'Tocá un número para fijar esa cuerda';
 });
@@ -555,6 +558,7 @@ setInterval(()=>{if(running)checkMic()},3000);
 document.addEventListener('touchend',()=>{if(ctx&&ctx.state!=='running')ctx.resume().catch(()=>{})});
 
 function show(r,f){
+ if(!locked&&!refPlaying)setRefCourse(r.c,r.nt);
  const d=r.d,abs=Math.abs(d),now=performance.now();
  if(isOk){if(abs>TOL+6){isOk=false;okSince=0}}
  else if(abs<=TOL){if(!okSince)okSince=now;if(now-okSince>150)isOk=true}
@@ -648,7 +652,32 @@ function detectPitch(rms){
  const r=refine(x,sr,pk.f);
  return (r&&Math.abs(cents(r,pk.f))<15)?r:pk.f;
 }
+/* tono de referencia: el teléfono toca la nota de la cuerda para afinar de oído */
+let refCourse=null,refNote=null,refPlaying=false,refStop=null;
+function setRefCourse(c,nt){
+ refCourse=c;refNote=nt||null;const b=$('ref');b.classList.remove('hide');
+ if(!refPlaying)b.textContent='♪ Escuchar '+c.name;
+}
+function playRef(){
+ if(refPlaying){refStop?.();return}
+ if(!refCourse)return;
+ getCtx();const t=ctx.currentTime+0.03,dur=3.5,out=ctx.createGain();out.gain.value=0.9;out.connect(ctx.destination);
+ // en la 3ª del charango suenan las dos (Mi grave y agudo)
+ const freqs=refNote&&!(instId==='charango'&&refCourse.n===3)?[refNote.f]:refCourse.notes.map(n=>n.f);
+ const nodes=[];
+ for(const f0 of freqs)[1,0.5,0.3,0.18].forEach((a,i)=>{ // armónicos: los parlantes del teléfono no dan los graves solos
+  const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f0*(i+1);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(0.12*a/freqs.length,t+0.04);
+  g.gain.setValueAtTime(0.12*a/freqs.length,t+dur-0.6);g.gain.linearRampToValueAtTime(0,t+dur);
+  o.connect(g).connect(out);o.start(t);o.stop(t+dur+0.05);nodes.push(o)});
+ refPlaying=true;const b=$('ref');b.classList.add('on');b.textContent='■ '+refCourse.name;
+ const end=()=>{if(!refPlaying)return;refPlaying=false;b.classList.remove('on');b.textContent='♪ Escuchar '+refCourse.name;hist=[];disp=0};
+ refStop=()=>{try{out.gain.cancelScheduledValues(ctx.currentTime);out.gain.setTargetAtTime(0,ctx.currentTime,0.03)}catch(e){}setTimeout(end,150)};
+ setTimeout(end,dur*1000+100);
+}
+$('ref').addEventListener('click',playRef);
 function tunerStep(now,rms){
+ if(refPlaying)return; // mientras suena el tono no medimos (se escucharía a sí mismo)
  if(rms>0.0008&&now-onset>150){
   const f=detectPitch(rms);
   if(f&&f>INST.fmin&&f<INST.fmax){
