@@ -1006,6 +1006,15 @@ const SAMPLE={id:'ej1',title:'Ejemplo (cambiala o borrala)',author:'Claude',bpm:
  text:'[Am]Bajo la luna del [G]cerro\n[C]canta el viento en la [E7]quebrada\n[Am]suena un charango [Dm]lejano\n[E7]y vuelve el alba a la [Am]casa'};
 let songs=store.get('canciones',null)||[SAMPLE];
 const saveSongs=()=>store.set('canciones',songs);
+// Canciones que trae la app: se suman una sola vez a la lista (si la borrás, no vuelve).
+// Sólo acordes, sin letra: la letra se pega desde el editor.
+const BUILTIN_SONGS=[
+ {id:'b-ojos-azules',title:'Ojos azules',author:'Huayno · Gilberto Rojas (sólo acordes)',bpm:70,beats:4,pat:'huayno',mode:'auto',
+  text:'Parte A (2 veces)\nAm C Am C E7 Am\n\nAm C Am C E7 Am\n\nParte B (2 veces)\nAm G C G C E7 Am\n\nAm G C G C E7 Am\n\nTodas las estrofas repiten A y B.\nPara la letra: tocá Editar y pegala con los acordes arriba (versión en La menor de LaCuerda).'}
+];
+(()=>{const seen=store.get('cancionesVistas',[]);let add=false;
+ for(const s of BUILTIN_SONGS)if(!seen.includes(s.id)){seen.push(s.id);if(!songs.some(x=>x.id===s.id)){songs.push(s);add=true}}
+ store.set('cancionesVistas',seen);if(add)saveSongs()})();
 
 $('pTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  for(const x of $('pTabs').children)x.classList.toggle('sel',x===b);
