@@ -970,8 +970,30 @@ function chordInfo(tok){
  const name=tok.replace(/:\d+$/,'');
  return {name,beats:m[5]?+m[5].slice(1):0,dic:byName[root+q]||null};
 }
+// Texto copiado de una foto (Texto en vivo del iPhone): cada acorde queda en una línea suelta,
+// a veces pegados ("CG"), y sin espacios. Junta esos acordes y los reparte sobre las palabras
+// de la línea de letra que sigue, en el mismo orden, en formato [Am]palabra.
+const GLUED=/[A-G][#b]?(?:maj7|m7|sus2|sus4|dim|aug|add9|m|7|6|9)?/g;
+const splitGlued=t=>{if(isChord(t))return [t];const m=t.match(GLUED);return m&&m.join('')===t&&m.every(isChord)?m:null};
+function fixSplitChords(text){
+ const raw=text.replace(/\r/g,'').split('\n'),out=[];
+ const toks=L=>{const r=[];for(const t of L.trim().split(/\s+/).filter(Boolean)){const s=splitGlued(t);if(!s)return null;r.push(...s)}return r};
+ const chordOnly=L=>{const t=toks(L);return !!t&&t.length>0&&t.length<=2&&t.some(x=>/^[A-Z]/.test(x))};
+ for(let i=0;i<raw.length;i++){
+  if(!chordOnly(raw[i])){out.push(raw[i]);continue}
+  let j=i;const ch=[];while(j<raw.length&&chordOnly(raw[j])){ch.push(...toks(raw[j]));j++}
+  const nx=raw[j];
+  if(j-i>=3&&nx!=null&&nx.trim()&&!nx.includes('[')&&!isChordLine(nx)&&!toks(nx)){
+   const w=nx.trim().split(/\s+/),pre=w.map(()=>'');
+   ch.forEach((c,k)=>{pre[ch.length===1?0:Math.round(k*(w.length-1)/(ch.length-1))]+='['+c+']'});
+   out.push(w.map((x,k)=>pre[k]+x).join(' '));i=j;continue}
+  for(let k=i;k<j;k++)out.push(raw[k]);i=j-1;
+ }
+ return out.join('\n');
+}
 // convierte el texto en líneas con segmentos {ch,txt}
 function parseSong(text){
+ text=fixSplitChords(text);
  const raw=text.replace(/\r/g,'').split('\n'),out=[];
  for(let i=0;i<raw.length;i++){
   const L=raw[i];
@@ -1049,7 +1071,7 @@ function openEditor(i){
 }
 $('eSave').addEventListener('click',()=>{
  const s={id:editIdx>=0?songs[editIdx].id:'s'+Date.now(),title:$('eTitle').value.trim()||'Sin título',author:$('eAuthor').value.trim(),
-  bpm:Math.min(200,Math.max(30,+$('eBpm').value||80)),beats:+$('eBeats').value||4,pat:$('ePat').value,mode:$('eMode').value,text:$('eText').value};
+  bpm:Math.min(200,Math.max(30,+$('eBpm').value||80)),beats:+$('eBeats').value||4,pat:$('ePat').value,mode:$('eMode').value,text:fixSplitChords($('eText').value)};
  if(editIdx>=0)songs[editIdx]=s;else songs.push(s);saveSongs();showList()});
 $('eCancel').addEventListener('click',showList);
 $('eDel').addEventListener('click',()=>{if(editIdx<0)return;
