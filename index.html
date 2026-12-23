@@ -159,7 +159,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--chord)}
  <button id="go">Empezar</button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 21 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
+ <p style="font-size:14px;color:var(--dim)">versión 22 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
 </div>
 
 <div id="inst" class="seg"><button data-i="charango">Charango</button><button data-i="violao">Guitarra · Violão</button></div>
@@ -272,6 +272,13 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--chord)}
    <div class="fld">Letra con acordes
     <div id="eChips" class="chips"></div>
     <textarea id="eText" rows="12" spellcheck="false" autocapitalize="sentences"></textarea>
+   </div>
+   <div class="help" style="display:flex;flex-direction:column;gap:8px">
+    <b style="color:var(--ink);font-size:17px">Acordes automáticos</b>
+    <span>Pegá la letra sola arriba. Acá escribí los acordes de cada verso, separados con <code>/</code>. Se repiten en cada estrofa: si una estrofa tiene más versos, se repiten los de la segunda mitad; si tiene menos (un estribillo de 2 versos), usa los últimos.</span>
+    <input id="eEsq" spellcheck="false" autocapitalize="off" autocomplete="off" style="background:var(--bg,#14110f);color:var(--ink);border:2px solid #3a322b;border-radius:10px;font:inherit;font-size:17px;padding:10px;width:100%">
+    <button id="eAuto" type="button" class="big" style="font-size:19px;padding:12px">♪ Poner los acordes en la letra</button>
+    <span id="eAutoMsg"></span>
    </div>
    <details class="help"><summary>¿Cómo escribo los acordes?</summary>
     <p>Poné el acorde entre corchetes justo antes de la sílaba donde cambia:<br><code>[Am]Bajo la luna del [G]cerro</code></p>
@@ -1069,14 +1076,59 @@ $('eChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b
 function openEditor(i){
  renderPats();editIdx=i;const s=i>=0?songs[i]:{title:'',author:'',bpm:80,beats:4,pat:'pulso',mode:'auto',text:''};
  $('eTitle').value=s.title;$('eAuthor').value=s.author;$('eBpm').value=s.bpm;$('eBeats').value=String(s.beats);
- $('ePat').value=s.pat;$('eMode').value=s.mode;$('eText').value=s.text;
+ $('ePat').value=s.pat;$('eMode').value=s.mode;$('eText').value=s.text;$('eAutoMsg').textContent='';
+ $('eEsq').value=s.esq||esqFrom(s.text)||store.get('esquema','Am E7 / E7 Am / Dm Am / E7 Am');
  $('eDel').classList.toggle('hide',i<0);showOnly('sEdit');$('pCa').scrollTop=0;
 }
 $('eSave').addEventListener('click',()=>{
  const s={id:editIdx>=0?songs[editIdx].id:'s'+Date.now(),title:$('eTitle').value.trim()||'Sin título',author:$('eAuthor').value.trim(),
-  bpm:Math.min(200,Math.max(30,+$('eBpm').value||80)),beats:+$('eBeats').value||4,pat:$('ePat').value,mode:$('eMode').value,text:fixSplitChords($('eText').value)};
+  bpm:Math.min(200,Math.max(30,+$('eBpm').value||80)),beats:+$('eBeats').value||4,pat:$('ePat').value,mode:$('eMode').value,text:fixSplitChords($('eText').value),esq:$('eEsq').value.trim()};
  if(editIdx>=0)songs[editIdx]=s;else songs.push(s);saveSongs();showList()});
 $('eCancel').addEventListener('click',showList);
+/* acordes automáticos: reparte un esquema de acordes por verso sobre una letra sin acordes */
+const esqLines=t=>t.split(/[\/\n]/).map(x=>x.trim().split(/\s+/).filter(isChord)).filter(x=>x.length);
+// si el texto trae líneas de sólo acordes (como las canciones que vienen con la app), arma el esquema con las 4 primeras
+function esqFrom(text){
+ const L=(text||'').split('\n').filter(x=>x.trim()&&!x.includes('[')&&isChordLine(x)).slice(0,4);
+ return L.length>=2?L.map(x=>x.trim().split(/\s+/).join(' ')).join(' / '):'';
+}
+const HEAD=/^\s*((estrofa|estribillo|coro|bis|intro|introducci[oó]n|interludio|final|primera|segunda|tercera|parte)\b.{0,30}|[ivx]+[.):\-]?|\d+[ªº.):\-]?)\s*$/i;
+const lineWords=L=>L.trim().split(/\s+/).length;
+function autoChords(text,esq){
+ const E=esqLines(esq);if(!E.length)return null;
+ const builtin=new Set(BUILTIN_SONGS.flatMap(b=>b.text.split('\n').map(x=>x.trim()).filter(Boolean)));
+ // limpia: saca acordes viejos, líneas de sólo acordes y las instrucciones de las canciones de la app
+ let L=text.replace(/\r/g,'').split('\n').map(x=>x.replace(/\[[^\]]*\]/g,'').replace(/\s+$/,''))
+  .filter(x=>!x.trim()||!(builtin.has(x.trim())||(isChordLine(x)&&!/[a-zñáéíóú]{4,}/.test(x))));
+ // estrofas separadas por líneas vacías; si no hay ninguna, cada |esquema| versos
+ const st=[];let cur=[];
+ for(const x of L){if(!x.trim()||HEAD.test(x)&&lineWords(x)<=4){if(cur.length)st.push(cur);cur=[];st.push(x.trim()?{head:x.trim()}:null);continue}cur.push(x.trim())}
+ if(cur.length)st.push(cur);
+ const verses=st.filter(Array.isArray);
+ if(verses.length===1&&verses[0].length>E.length*1.5){const v=verses[0],ch=[];for(let k=0;k<v.length;k+=E.length)ch.push(v.slice(k,k+E.length));st.splice(st.indexOf(v),1,...ch.flatMap((c,k)=>k?[null,c]:[c]))}
+ const N=E.length,half=Math.floor(N/2),out=[];let prevBlank=true;
+ for(const s of st){
+  if(s===null){if(!prevBlank)out.push('');prevBlank=true;continue}
+  if(!Array.isArray(s)){out.push(s.head);prevBlank=false;continue}
+  const n=s.length;
+  s.forEach((v,i)=>{
+   const ch=n<N?E[N-n+i]:i<N?E[i]:E[half+((i-N)%(N-half))];
+   const w=v.split(/\s+/),pre=w.map(()=>'');
+   ch.forEach((c,k)=>{pre[Math.min(w.length-1,Math.floor(k*w.length/ch.length))]+='['+c+']'});
+   out.push(w.map((x,k)=>pre[k]+x).join(' '));
+  });
+  prevBlank=false;
+ }
+ return out.join('\n').replace(/^\n+|\n+$/g,'');
+}
+$('eAuto').addEventListener('click',()=>{
+ const t=$('eText').value,esq=$('eEsq').value.trim();
+ if(!esqLines(esq).length){$('eAutoMsg').textContent='Escribí los acordes, por ejemplo: Am E7 / E7 Am / Dm Am / E7 Am';return}
+ if(!t.trim()){$('eAutoMsg').textContent='Primero pegá la letra arriba.';return}
+ const r=autoChords(t,esq);if(r==null)return;
+ $('eText').value=r;store.set('esquema',esq);
+ $('eAutoMsg').textContent='Listo. Revisalo y tocá Guardar.';
+});
 $('eDel').addEventListener('click',()=>{if(editIdx<0)return;
  if(!confirm('¿Borrar «'+songs[editIdx].title+'»?'))return;songs.splice(editIdx,1);saveSongs();showList()});
 
