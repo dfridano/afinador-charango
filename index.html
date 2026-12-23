@@ -159,7 +159,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--chord)}
  <button id="go">Empezar</button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 20 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
+ <p style="font-size:14px;color:var(--dim)">versión 21 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
 </div>
 
 <div id="inst" class="seg"><button data-i="charango">Charango</button><button data-i="violao">Guitarra · Violão</button></div>
@@ -321,7 +321,7 @@ const INSTRUMENTS={
    {n:'C7',f:[0,0,0,1,0],d:[0,0,0,1,0]},
    {n:'Cm',f:[0,3,3,3,3],d:[0,1,1,1,1]},
    {n:'D', f:[2,2,2,0,2],d:[1,2,3,0,4]},
-   {n:'Dm',f:[2,2,1,0,1],d:[3,4,1,0,2]},
+   {n:'Dm',f:[2,2,1,0,0],d:[2,3,1,0,0]}, // Dm fácil: 1ª al aire (suena Dm con novena); el dedo 2 queda igual que en Am
    {n:'D7',f:[2,2,2,3,2],d:[1,1,1,2,1]},
    {n:'E', f:[1,4,0,2,0],d:[1,4,0,2,0]},
    {n:'Em',f:[0,4,0,2,0],d:[0,3,0,1,0]},
@@ -798,7 +798,8 @@ dMark();
 const BUILTIN=[
  {id:'pulso',n:'Pulso',div:4,s:['↓','','','']},
  {id:'da',n:'Abajo‑arriba',div:4,s:['↓','','↑','']},
- {id:'huayno',n:'Huayno',div:4,s:['↓','','↓','↑']}
+ {id:'huayno',n:'Huayno',div:4,s:['↓','','↓','↑']},
+ {id:'zamba',n:'Zamba 6/8',div:3,s:['↓','','','↓','','']} // contar 1-2-3 4-5-6, abajo en el 1 y el 4
 ];
 let PATS=[...BUILTIN,...store.get('rasguidos',[])];
 const getPat=id=>PATS.find(p=>p.id===id)||PATS[0];
@@ -1032,7 +1033,9 @@ const saveSongs=()=>store.set('canciones',songs);
 // Sólo acordes, sin letra: la letra se pega desde el editor.
 const BUILTIN_SONGS=[
  {id:'b-ojos-azules',title:'Ojos azules',author:'Huayno · Gilberto Rojas (sólo acordes)',bpm:70,beats:4,pat:'huayno',mode:'auto',
-  text:'Parte A (2 veces)\nAm C Am C E7 Am\n\nAm C Am C E7 Am\n\nParte B (2 veces)\nAm G C G C E7 Am\n\nAm G C G C E7 Am\n\nTodas las estrofas repiten A y B.\nPara la letra: tocá Editar y pegala con los acordes arriba (versión en La menor de LaCuerda).'}
+  text:'Parte A (2 veces)\nAm C Am C E7 Am\n\nAm C Am C E7 Am\n\nParte B (2 veces)\nAm G C G C E7 Am\n\nAm G C G C E7 Am\n\nTodas las estrofas repiten A y B.\nPara la letra: tocá Editar y pegala con los acordes arriba (versión en La menor de LaCuerda).'},
+ {id:'b-luna-tucumana',title:'Luna tucumana',author:'Zamba · Atahualpa Yupanqui (sólo acordes)',bpm:40,beats:2,pat:'zamba',mode:'auto',
+  text:'Estrofa (versos 3 y 4, 2 veces)\nAm E7\nE7 Am\n\nDm Am\nE7 Am:1 A7:1\n\nDm Am\nE7 Am\n\nEstribillo (2 veces)\nDm Am\nE7 Am:1 A7:1\n\nDm Am\nE7 Am\n\nCada acorde dura un compás (1-2-3 4-5-6). Todas las estrofas repiten este esquema.\nPara la letra: tocá Editar y pegala con los acordes arriba.'}
 ];
 (()=>{const seen=store.get('cancionesVistas',[]);let add=false;
  for(const s of BUILTIN_SONGS)if(!seen.includes(s.id)){seen.push(s.id);if(!songs.some(x=>x.id===s.id)){songs.push(s);add=true}}
