@@ -171,7 +171,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--chord)}
  <button id="goNoMic" class="alt">Sin micrófono<small>para practicar con música de fondo</small></button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 29 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
+ <p style="font-size:14px;color:var(--dim)">versión 30 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
 </div>
 
 <div id="inst" class="seg"><button data-i="charango">Charango</button><button data-i="violao">Guitarra · Violão</button></div>
@@ -281,7 +281,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--chord)}
    <div class="row3">
     <label class="fld">Rasguido<select id="ePat"></select></label>
     <label class="fld">Avance<select id="eMode"><option value="auto">Automático (con tempo)</option><option value="manual">Manual (yo avanzo)</option></select></label>
-    <label class="fld">Repetir al final de cada estrofa<select id="eRep"><option value="0">Nada</option><option value="1">El último verso</option><option value="2">Los 2 últimos versos (zamba)</option></select></label>
+    <label class="fld">Repetir al final de cada estrofa<select id="eRep"><option value="0">Nada</option><option value="1">El último verso</option><option value="2">Los 2 últimos versos</option></select></label>
    </div>
    <div class="fld">Letra con acordes
     <div id="eChips" class="chips"></div>
@@ -1104,7 +1104,7 @@ $('eChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b
 function openEditor(i){
  renderPats();editIdx=i;const s=i>=0?songs[i]:{title:'',author:'',bpm:80,beats:4,pat:'pulso',mode:'auto',text:''};
  $('eTitle').value=s.title;$('eAuthor').value=s.author;$('eBpm').value=s.bpm;$('eBeats').value=String(s.beats);
- $('ePat').value=s.pat;$('eMode').value=s.mode;$('eRep').value=String(s.rep??(s.pat==='zamba'?2:0));$('eText').value=s.text;$('eAutoMsg').textContent='';
+ $('ePat').value=s.pat;$('eMode').value=s.mode;$('eRep').value=String(s.rep||0);$('eText').value=s.text;$('eAutoMsg').textContent='';
  $('eEsq').value=s.esq||esqFrom(s.text)||store.get('esquema','Am E7 / E7 Am / Dm Am / E7 Am');
  $('eDel').classList.toggle('hide',i<0);showOnly('sEdit');$('pCa').scrollTop=0;
 }
@@ -1194,7 +1194,7 @@ function expandRepeats(lines,n){
  flush();return out;
 }
 function openPlayer(i){
- song=songs[i];sLines=expandRepeats(parseSong(song.text),song.rep??(song.pat==='zamba'?2:0));sEv=[];
+ song=songs[i];sLines=expandRepeats(parseSong(song.text),song.rep||0);sEv=[];
  sLines.forEach((L,li)=>L&&L.forEach((g,gi)=>{if(g.ch){const inf=chordInfo(g.ch);sEv.push({li,gi,inf,beats:inf.beats||song.beats})}}));
  sCum=[0];sEv.forEach(e=>sCum.push(sCum[sCum.length-1]+e.beats));
  $('spTitle').textContent=song.title;$('spAuthor').textContent=song.author?'· '+song.author:'';
