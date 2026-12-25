@@ -172,7 +172,7 @@ body.compact .sHead span{display:none}
  <button id="goNoMic" class="alt">Sin micrófono<small>para practicar con música de fondo</small></button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 33 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
+ <p style="font-size:14px;color:var(--dim)">versión 34 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
 </div>
 
 <div id="inst" class="seg"><button data-i="charango">Charango</button><button data-i="violao">Guitarra · Violão</button></div>
@@ -1046,6 +1046,10 @@ function parseSong(text){
     else{const tx='['+t+']'+(parts[k+1]||'');if(segs.length)segs[segs.length-1].txt+=tx;else segs.push({ch:null,txt:tx})}}
    out.push(segs);continue;
   }
+  // «Interludio: Am E7 Am E7» (o Intro:, Puente:…): parte instrumental, se toca sin letra
+  const lb=L.match(/^\s*([A-Za-zÁÉÍÓÚáéíóúÑñ][A-Za-zÁÉÍÓÚáéíóúÑñ0-9 ]*?)\s*:\s+(\S.*)$/);
+  if(lb&&!isChord(lb[1].trim())){const ch=lb[2].trim().split(/\s+/).filter(t=>!/^[|\-–()x\d\/]+$/i.test(t));
+   if(ch.length&&ch.every(isChord)){out.push([{ch:null,txt:lb[1].trim()+':  '},...ch.map(c=>({ch:c,txt:'   '}))]);continue}}
   const toks=L.trim().split(/\s+/).filter(t=>!/^[|\-–()x\d:\/]+$/i.test(t));
   if(toks.length&&toks.every(isChord)&&toks.some(t=>/^[A-Z]/.test(t))){
    const pos=[];L.replace(/\S+/g,(t,c)=>{if(isChord(t))pos.push({ch:t,c});return t});
