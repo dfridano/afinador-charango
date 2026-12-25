@@ -169,7 +169,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--chord)}
  <button id="goNoMic" class="alt">Sin micrófono<small>para practicar con música de fondo</small></button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 27 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
+ <p style="font-size:14px;color:var(--dim)">versión 28 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
 </div>
 
 <div id="inst" class="seg"><button data-i="charango">Charango</button><button data-i="violao">Guitarra · Violão</button></div>
@@ -1224,7 +1224,7 @@ async function startSong(){
  unlockPlay();
  if(ctx&&ctx.state!=='running')await Promise.race([ctx.resume().catch(()=>{}),new Promise(r=>setTimeout(r,600))]);
  useAudio=!!ctx&&ctx.state==='running';perf0=performance.now()/1000;lastAT=-1;
- const start=Math.max(0,sCi),dv=getPat(song.pat).div||4;sSlot=sCum[start]*dv;sPre=0;sQ=[];// sin cuenta: arranca al tocar Empezar, para ir a la par de la músicasPlaying=true;
+ const start=Math.max(0,sCi),dv=getPat(song.pat).div||4;sSlot=sCum[start]*dv;sPre=0;sQ=[];sPlaying=true; // sin cuenta: arranca al tocar Empezar, para ir a la par de la música
  $('spGo').textContent='■ Parar';$('spGo').style.background='var(--high)';$('spGo').style.color='#fff';
  sNext=clk()+0.05;songSchedule();clearInterval(sTimer);sTimer=setInterval(songSchedule,25);
  cancelAnimationFrame(sRaf);sRaf=requestAnimationFrame(songDraw);wake();
