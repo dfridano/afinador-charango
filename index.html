@@ -172,7 +172,7 @@ body.compact .sHead span{display:none}
  <button id="goNoMic" class="alt">Sin micrófono<small>para practicar con música de fondo</small></button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 32 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
+ <p style="font-size:14px;color:var(--dim)">versión 33 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
 </div>
 
 <div id="inst" class="seg"><button data-i="charango">Charango</button><button data-i="violao">Guitarra · Violão</button></div>
@@ -1013,7 +1013,8 @@ const GLUED=/[A-G][#b]?(?:maj7|m7|sus2|sus4|dim|aug|add9|m|7|6|9)?/g;
 const splitGlued=t=>{if(isChord(t))return [t];const m=t.match(GLUED);return m&&m.join('')===t&&m.every(isChord)?m:null};
 function fixSplitChords(text){
  // «Dm]palabra» sin su «[»: queda de una edición a medias; el acorde ya está arriba, se saca
- text=text.replace(/\r/g,'').split('\n').map(L=>L.includes('[')?L:L.replace(/(^|\s)([^\s\]]+)\](?=\S|$)/g,(m,a,c)=>isChord(c)?a:m)).join('\n');
+ text=text.replace(/\r/g,'').replace(/[\u200b-\u200d\u2060\ufeff]/g,'').replace(/\u00a0/g,' ').replace(/[［【〔]/g,'[').replace(/[］】〕]/g,']')
+  .replace(/([^\s\[\]]+)\]/g,(m,c,o,str)=>str[o-1]!=='['&&isChord(c)?' '.repeat(m.length):m); // con espacios, así los acordes de arriba no se corren
  const raw=text.split('\n'),out=[];
  const toks=L=>{const r=[];for(const t of L.trim().split(/\s+/).filter(Boolean)){const s=splitGlued(t);if(!s)return null;r.push(...s)}return r};
  const chordOnly=L=>{const t=toks(L);return !!t&&t.length>0&&t.length<=2&&t.some(x=>/^[A-Z]/.test(x))};
