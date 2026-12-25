@@ -162,7 +162,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--chord)}
  <button id="goNoMic" class="alt">Sin micrófono<small>para practicar con música de fondo</small></button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 23 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
+ <p style="font-size:14px;color:var(--dim)">versión 24 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
 </div>
 
 <div id="inst" class="seg"><button data-i="charango">Charango</button><button data-i="violao">Guitarra · Violão</button></div>
@@ -215,7 +215,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--chord)}
   <div class="sec"><h3>Orden</h3><div id="pOrder" class="wrap opts" style="justify-content:flex-start">
    <button data-v="rand">Aleatorio</button><button data-v="seq">En orden</button></div></div>
   <div class="sec"><h3>Velocidad (pulsos por minuto)</h3><div class="bpm">
-   <button id="bpmDown">−</button><b id="bpmVal">70</b><button id="bpmUp">+</button></div></div>
+   <button id="bpmDown">−</button><b id="bpmVal">70</b><button id="bpmUp">+</button><button id="bpmTap" style="width:auto;padding:0 16px;font-size:19px">Marcar pulso</button></div>
+   <p style="color:var(--dim);font-size:16px;margin:6px 0 0">«Marcar pulso»: tocalo 4 veces siguiendo el pulso de la música y la velocidad se ajusta sola.</p></div>
   <div class="sec"><h3>Tiempos por acorde</h3><div id="pBpc" class="wrap opts" style="justify-content:flex-start">
    <button data-v="2">2</button><button data-v="4">4</button><button data-v="8">8</button></div></div>
   <div class="sec"><h3>Rasguido</h3><div id="pPat" class="wrap opts" style="justify-content:flex-start"></div>
@@ -303,6 +304,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--chord)}
    </div>
    <div id="spLyrics"></div>
    <div id="spCtl"></div>
+   <div id="spTempo" class="bpm" style="justify-content:center;flex-wrap:wrap;margin-top:12px"><button id="spDown" aria-label="Más lento">−</button><b id="spBpm"></b><button id="spUp" aria-label="Más rápido">+</button><button id="spTap" style="width:auto;padding:0 16px;font-size:19px">Marcar pulso</button></div>
   </div>
  </div>
 </div>
@@ -846,6 +848,13 @@ $('pChords').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!
  cfg.chords=cfg.chords.includes(n)?cfg.chords.filter(x=>x!==n):DIC.map(c=>c.n).filter(x=>x===n||cfg.chords.includes(x));save();markCfg()});
 for(const [id,k] of [['pOrder','order'],['pBpc','bpc'],['pPat','pat'],['pSnd','snd']])
  $(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cfg[k]=k==='bpc'?+b.dataset.v:b.dataset.v;save();markCfg()});
+// «Marcar pulso»: con 3 o más toques seguidos calcula los pulsos por minuto (mediana de los intervalos)
+function tapper(btn,onBpm){let t=[],rst=0;btn.addEventListener('click',()=>{const n=performance.now();
+ if(t.length&&n-t[t.length-1]>2000)t=[];t.push(n);if(t.length>8)t.shift();clearTimeout(rst);
+ if(t.length<3)btn.textContent='seguí… '+t.length;
+ else{const d=t.slice(1).map((x,i)=>x-t[i]).sort((a,b)=>a-b);onBpm(Math.min(200,Math.max(30,Math.round(60000/d[d.length>>1]))));btn.textContent='✓ '+t.length}
+ rst=setTimeout(()=>{t=[];btn.textContent='Marcar pulso'},2500)})}
+tapper($('bpmTap'),v=>{cfg.bpm=v;save();markCfg()});
 $('bpmDown').addEventListener('click',()=>{cfg.bpm=Math.max(30,cfg.bpm-5);save();markCfg()});
 $('bpmUp').addEventListener('click',()=>{cfg.bpm=Math.min(200,cfg.bpm+5);save();markCfg()});
 markCfg();
@@ -1166,6 +1175,7 @@ function openPlayer(i){
   :'<button id="spPrev" class="big" style="background:var(--card);color:var(--ink)">◀</button><button id="spFwd" class="big">Siguiente ▶</button>';
  showOnly('sPlay');sCi=-1;$('spCount').textContent=sEv.length?'':'Esta canción no tiene acordes marcados';
  $('spBeats').innerHTML='';
+ $('spBpm').textContent=song.bpm;$('spTempo').classList.toggle('hide',song.mode!=='auto');
  if(sEv.length)setCi(0,false);
 }
 function setCi(ci,scroll=true){
@@ -1190,6 +1200,10 @@ function songBeats(bi,n){
 $('spLyrics').addEventListener('click',e=>{const g=e.target.closest('.sg');if(!g||sPlaying)return;
  const l=+g.dataset.l,gi=+g.dataset.g;let k=sEv.findIndex(v=>v.li>l||(v.li===l&&v.gi>=gi));
  if(sEv[k]&&!(sEv[k].li===l&&sEv[k].gi===gi))k=Math.max(0,k-1);if(k<0)k=sEv.length-1;setCi(k)});
+const setSongBpm=v=>{if(!song)return;song.bpm=Math.min(200,Math.max(30,v));$('spBpm').textContent=song.bpm;saveSongs()};
+$('spDown').addEventListener('click',()=>setSongBpm(song.bpm-5));
+$('spUp').addEventListener('click',()=>setSongBpm(song.bpm+5));
+tapper($('spTap'),setSongBpm);
 $('spCtl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.id==='spFwd')setCi(Math.min(sEv.length-1,sCi+1));
  if(b.id==='spPrev')setCi(Math.max(0,sCi-1));
