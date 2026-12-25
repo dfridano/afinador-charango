@@ -156,7 +156,8 @@ body.compact .sHead span{display:none}
 #spTempo.hide{display:none}
 #spTempo button{background:var(--card);border:0;border-radius:10px;font-size:22px;width:40px;height:46px;padding:0}
 #spTempo .tap{width:58px;font-size:15px;font-weight:700}
-#spTempo b{font-size:20px;min-width:1.8em;text-align:center;font-variant-numeric:tabular-nums}
+#spTempo b{font-size:20px;min-width:1.8em;text-align:center;font-variant-numeric:tabular-nums;text-decoration:underline dotted;text-underline-offset:4px;cursor:pointer}
+#bpmVal{text-decoration:underline dotted;text-underline-offset:6px;cursor:pointer}
 #spCtl button{flex:1}
 #start{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:24px;text-align:center;z-index:5}
 #start button{background:var(--ok);color:#06200f;border:0;border-radius:20px;font-size:34px;font-weight:800;padding:28px 40px}
@@ -173,7 +174,7 @@ body.compact .sHead span{display:none}
  <button id="goNoMic" class="alt">Sin micrófono<small>para practicar con música de fondo</small></button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 36 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
+ <p style="font-size:14px;color:var(--dim)">versión 37 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
 </div>
 
 <div id="inst" class="seg"><button data-i="charango">Charango</button><button data-i="violao">Guitarra · Violão</button></div>
@@ -227,7 +228,7 @@ body.compact .sHead span{display:none}
    <button data-v="rand">Aleatorio</button><button data-v="seq">En orden</button></div></div>
   <div class="sec"><h3>Velocidad (pulsos por minuto)</h3><div class="bpm">
    <button id="bpmDown">−</button><b id="bpmVal">70</b><button id="bpmUp">+</button><button id="bpmTap" style="width:auto;padding:0 16px;font-size:19px">Marcar pulso</button></div>
-   <p style="color:var(--dim);font-size:16px;margin:6px 0 0">«Marcar pulso»: tocalo 4 veces siguiendo el pulso de la música y la velocidad se ajusta sola.</p></div>
+   <p style="color:var(--dim);font-size:16px;margin:6px 0 0">«Marcar pulso»: tocalo al ritmo de la música (2 toques alcanzan, más toques lo afinan). Tocando el número lo escribís.</p></div>
   <div class="sec"><h3>Tiempos por acorde</h3><div id="pBpc" class="wrap opts" style="justify-content:flex-start">
    <button data-v="2">2</button><button data-v="4">4</button><button data-v="8">8</button></div></div>
   <div class="sec"><h3>Rasguido</h3><div id="pPat" class="wrap opts" style="justify-content:flex-start"></div>
@@ -861,10 +862,11 @@ for(const [id,k] of [['pOrder','order'],['pBpc','bpc'],['pPat','pat'],['pSnd','s
 // «Marcar pulso»: con 3 o más toques seguidos calcula los pulsos por minuto (mediana de los intervalos)
 function tapper(btn,onBpm){const label=btn.textContent;let t=[],rst=0;btn.addEventListener('click',()=>{const n=performance.now();
  if(t.length&&n-t[t.length-1]>2000)t=[];t.push(n);if(t.length>8)t.shift();clearTimeout(rst);
- if(t.length<3)btn.textContent=t.length+'…';
- else{const d=t.slice(1).map((x,i)=>x-t[i]).sort((a,b)=>a-b);onBpm(Math.min(200,Math.max(30,Math.round(60000/d[d.length>>1]))));btn.textContent='✓'}
+ if(t.length<2)btn.textContent='1…';
+ else{const d=t.slice(1).map((x,i)=>x-t[i]).sort((a,b)=>a-b);onBpm(Math.min(200,Math.max(30,Math.round(60000/d[d.length>>1]))));btn.textContent='✓ '+t.length}
  rst=setTimeout(()=>{t=[];btn.textContent=label},2500)})}
 tapper($('bpmTap'),v=>{cfg.bpm=v;save();markCfg()});
+$('bpmVal').addEventListener('click',()=>{const r=prompt('Pulsos por minuto (30 a 200):',cfg.bpm);const v=parseInt(r,10);if(v>=30&&v<=200){cfg.bpm=v;save();markCfg()}});
 $('bpmDown').addEventListener('click',()=>{cfg.bpm=Math.max(30,cfg.bpm-1);save();markCfg()});
 $('bpmUp').addEventListener('click',()=>{cfg.bpm=Math.min(200,cfg.bpm+1);save();markCfg()});
 markCfg();
@@ -1229,6 +1231,8 @@ const setSongBpm=v=>{if(!song)return;song.bpm=Math.min(200,Math.max(30,v));$('sp
 $('spDown').addEventListener('click',()=>setSongBpm(song.bpm-1));
 $('spUp').addEventListener('click',()=>setSongBpm(song.bpm+1));
 tapper($('spTap'),setSongBpm);
+const askBpm=(cur,set)=>{const r=prompt('Pulsos por minuto (30 a 200):',cur);const v=parseInt(r,10);if(v>=30&&v<=200)set(v)};
+$('spBpm').addEventListener('click',()=>{if(song)askBpm(song.bpm,setSongBpm)});
 $('spCtl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.id==='spFwd')setCi(Math.min(sEv.length-1,sCi+1));
  if(b.id==='spPrev')setCi(Math.max(0,sCi-1));
