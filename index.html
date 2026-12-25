@@ -151,15 +151,18 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--chord)}
 #start button{background:var(--ok);color:#06200f;border:0;border-radius:20px;font-size:34px;font-weight:800;padding:28px 40px}
 #start p{font-size:20px;color:var(--dim);max-width:24em}
 #err{color:var(--high);font-size:18px}
+#start .alt{background:#2f2823;color:inherit;font-size:24px;padding:18px 28px}
+#start button small{display:block;font-size:16px;font-weight:500;opacity:.8;margin-top:4px}
 </style>
 </head>
 <body>
 <div id="start">
  <h1 style="font-size:40px">Charango</h1>
- <button id="go">Empezar</button>
+ <button id="go">Empezar<small>con micrófono: afinar y detectar acordes</small></button>
+ <button id="goNoMic" class="alt">Sin micrófono<small>para practicar con música de fondo</small></button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 22 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
+ <p style="font-size:14px;color:var(--dim)">versión 23 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
 </div>
 
 <div id="inst" class="seg"><button data-i="charango">Charango</button><button data-i="violao">Guitarra · Violão</button></div>
@@ -421,7 +424,10 @@ $('inst').addEventListener('click',e=>{const b=e.target.closest('button');if(!b|
 
 /* ---------- modos ---------- */
 let mode='af';
-const needsMic=()=>mode==='af'||mode==='ac';
+// sin micrófono: la app no lo pide y su audio se mezcla con la música de otra app (no la pausa)
+let noMic=false;
+const needsMic=()=>!noMic&&(mode==='af'||mode==='ac');
+function setAudioSession(t){try{if(navigator.audioSession)navigator.audioSession.type=t}catch(e){}}
 function setMode(m){
  if(m===mode)return;
  if(mode==='pr'){stopPractice();stopSong()}
@@ -429,6 +435,7 @@ function setMode(m){
  for(const x of $('mode').children)x.classList.toggle('sel',x.dataset.m===m);
  for(const v of ['af','ac','di','pr'])$('v-'+v).classList.toggle('hide',v!==m);
  idle();chroma.fill(0);
+ if(noMic&&(m==='af'||m==='ac')){showStart('Para afinar o detectar acordes necesito el micrófono. Al activarlo, la música de otra app se pausa.');return}
  if(needsMic())start();else stopAudio();
  if(m==='di')dGo(dIdx,false);
 }
@@ -534,7 +541,7 @@ function stopMic(){
  stream=null;micSrc=null;
 }
 function stopAudio(){running=false;cancelAnimationFrame(raf);stopMic()}
-function showStart(msg){stopAudio();$('go').textContent='Continuar';$('err').textContent=msg||'';$('start').style.display='flex'}
+function showStart(msg){stopAudio();$('go').innerHTML='Activar micrófono<small>la música de fondo se pausa</small>';$('err').textContent=msg||'';$('start').style.display='flex'}
 function wake(){try{navigator.wakeLock?.request('screen').catch(()=>{})}catch(e){}}
 // Pide a GitHub el último cambio publicado y abre esa versión exacta (sin esperar la copia guardada).
 // Mismo sitio (raw.githack.com), así las canciones y rasguidos guardados se mantienen.
@@ -548,7 +555,10 @@ $('upd').addEventListener('click',async()=>{
   location.replace('https://raw.githack.com/dfridano/afinador-charango/'+sha+'/index.html');
  }catch(e){b.textContent='sin conexión, probá de nuevo'}
 });
-$('go').addEventListener('click',()=>{unlockPlay();if(needsMic())start();else{$('start').style.display='none';wake()}});
+$('goNoMic').addEventListener('click',()=>{noMic=true;setAudioSession('ambient');stopAudio();unlockPlay();
+ if(mode==='af'||mode==='ac')setMode('pr');
+ $('start').style.display='none';wake()});
+$('go').addEventListener('click',()=>{noMic=false;setAudioSession('play-and-record');unlockPlay();if(needsMic())start();else{$('start').style.display='none';wake()}});
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){stopPractice();stopSong();idle();return}
  if($('start').style.display!=='none')return;
