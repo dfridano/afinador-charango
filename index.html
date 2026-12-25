@@ -172,7 +172,7 @@ body.compact .sHead span{display:none}
  <button id="goNoMic" class="alt">Sin micrófono<small>para practicar con música de fondo</small></button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 31 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
+ <p style="font-size:14px;color:var(--dim)">versión 32 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
 </div>
 
 <div id="inst" class="seg"><button data-i="charango">Charango</button><button data-i="violao">Guitarra · Violão</button></div>
@@ -1164,6 +1164,8 @@ $('eAuto').addEventListener('click',()=>{
 $('eDel').addEventListener('click',()=>{if(editIdx<0)return;
  if(!confirm('¿Borrar «'+songs[editIdx].title+'»?'))return;songs.splice(editIdx,1);saveSongs();showList()});
 
+// iOS deja el texto marcado después de copiar: se suelta solo
+for(const ev of ['copy','cut'])$('eText').addEventListener(ev,()=>setTimeout(()=>{const t=$('eText'),e=t.selectionEnd;t.setSelectionRange(e,e);try{getSelection().removeAllRanges()}catch(x){}},80));
 /* copia de seguridad */
 $('sBackup').addEventListener('click',async()=>{
  try{await navigator.clipboard.writeText(JSON.stringify(songs));$('sMsg').textContent='Copiado. Pegalo en una nota o mandátelo por WhatsApp para guardarlo.'}
