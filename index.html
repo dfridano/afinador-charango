@@ -169,7 +169,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--chord)}
  <button id="goNoMic" class="alt">Sin micrófono<small>para practicar con música de fondo</small></button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 25 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
+ <p style="font-size:14px;color:var(--dim)">versión 26 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
 </div>
 
 <div id="inst" class="seg"><button data-i="charango">Charango</button><button data-i="violao">Guitarra · Violão</button></div>
@@ -1169,7 +1169,7 @@ $('sRestoreGo').addEventListener('click',()=>{
  catch(e){$('sMsg').textContent='Ese texto no es una copia de seguridad válida.'}});
 
 /* reproductor */
-let song=null,sLines=[],sEv=[],sCum=[],sCi=-1,sPlaying=false,sTimer=0,sRaf=0,sSlot=0,sNext=0,sQ=[];
+let sPre=0,song=null,sLines=[],sEv=[],sCum=[],sCi=-1,sPlaying=false,sTimer=0,sRaf=0,sSlot=0,sNext=0,sQ=[];
 function openPlayer(i){
  song=songs[i];sLines=parseSong(song.text);sEv=[];
  sLines.forEach((L,li)=>L&&L.forEach((g,gi)=>{if(g.ch){const inf=chordInfo(g.ch);sEv.push({li,gi,inf,beats:inf.beats||song.beats})}}));
@@ -1224,7 +1224,7 @@ async function startSong(){
  unlockPlay();
  if(ctx&&ctx.state!=='running')await Promise.race([ctx.resume().catch(()=>{}),new Promise(r=>setTimeout(r,600))]);
  useAudio=!!ctx&&ctx.state==='running';perf0=performance.now()/1000;lastAT=-1;
- const start=Math.max(0,sCi),dv=getPat(song.pat).div||4;sSlot=-COUNT*dv+sCum[start]*dv;sQ=[];sPlaying=true;
+ const start=Math.max(0,sCi),dv=getPat(song.pat).div||4;sSlot=sCum[start]*dv;sPre=COUNT*dv;sQ=[];sPlaying=true;
  $('spGo').textContent='■ Parar';$('spGo').style.background='var(--high)';$('spGo').style.color='#fff';
  sNext=clk()+0.15;songSchedule();clearInterval(sTimer);sTimer=setInterval(songSchedule,25);
  cancelAnimationFrame(sRaf);sRaf=requestAnimationFrame(songDraw);wake();
@@ -1233,13 +1233,14 @@ function songSchedule(){
  if(!sPlaying)return;
  const P=getPat(song.pat),dv=P.div||4,sd=60/song.bpm/dv,pat=P.s,total=sCum[sCum.length-1];
  while(sNext<clk()+0.12){
-  const beat=Math.floor(sSlot/dv),sub=((sSlot%dv)+dv)%dv,pre=sSlot<0,pi=pre?-1:sSlot%pat.length;
+  // la cuenta de entrada va aparte, así al empezar desde el medio no suena el acorde anterior
+  const pre=sPre>0,beat=pre?-Math.ceil(sPre/dv):Math.floor(sSlot/dv),sub=pre?(COUNT*dv-sPre)%dv:sSlot%dv,pi=pre?-1:sSlot%pat.length;
   let ci=-1,bi=0;
   if(!pre){if(beat>=total){sQ.push({t:sNext,end:true});sSlot++;sNext+=sd;break}
    ci=sEv.findIndex((_,k)=>sCum[k+1]>beat);bi=beat-sCum[ci]}
   if(sub===0)click(sNext,pre?beat===-COUNT:bi===0);
   if(!pre&&cfg.snd==='strum'&&pat[pi])strum(sNext,sEv[ci].inf.dic||byName.Am,pat[pi]==='↑');
-  sQ.push({t:sNext,pre,beat,sub,ci,bi,pi});sSlot++;sNext+=sd;
+  sQ.push({t:sNext,pre,beat,sub,ci,bi,pi});if(pre)sPre--;else sSlot++;sNext+=sd;
  }
 }
 function songDraw(){
