@@ -149,6 +149,10 @@ body.compact .sHead span{display:none}
 .ln.past .t,.ln.past .c{opacity:.4}
 .sg.now{background:#3a2f00}.sg.now .t{color:var(--chord)}
 .sg.done .t{opacity:.55}
+.ln.inst .lab{display:block;font-size:16px;color:var(--dim);margin-bottom:2px}
+.ln.inst .sg[data-g="0"]{display:none}
+.ln.inst .sg .t{display:none}
+.ln.inst .sg .c{font-size:22px;padding:2px 8px 2px 0}
 #spCtl{display:flex;gap:6px;flex:1;min-width:0}
 .sBar{display:flex;gap:6px;align-items:center;flex:none;padding-top:6px}
 #spCtl .big{font-size:19px;padding:11px 8px;border-radius:12px;white-space:nowrap}
@@ -174,7 +178,7 @@ body.compact .sHead span{display:none}
  <button id="goNoMic" class="alt">Sin micrófono<small>para practicar con música de fondo</small></button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 38 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
+ <p style="font-size:14px;color:var(--dim)">versión 39 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
 </div>
 
 <div id="inst" class="seg"><button data-i="charango">Charango</button><button data-i="violao">Guitarra · Violão</button></div>
@@ -1054,7 +1058,7 @@ function parseSong(text){
   // «Interludio: Am E7 Am E7» (o Intro:, Puente:…): parte instrumental, se toca sin letra
   const lb=L.match(/^\s*([A-Za-zÁÉÍÓÚáéíóúÑñ][A-Za-zÁÉÍÓÚáéíóúÑñ0-9 ]*?)\s*:\s+(\S.*)$/);
   if(lb&&!isChord(lb[1].trim())){const ch=lb[2].trim().split(/\s+/).filter(t=>!/^[|\-–()x\d\/]+$/i.test(t));
-   if(ch.length&&ch.every(isChord)){put([{ch:null,txt:lb[1].trim()+':  '},...ch.map(c=>({ch:c,txt:'   '}))]);continue}}
+   if(ch.length&&ch.every(isChord)){const seg=[{ch:null,txt:lb[1].trim()},...ch.map(c=>({ch:c,txt:''}))];seg.inst=true;put(seg);continue}}
   const toks=L.trim().split(/\s+/).filter(t=>!/^[|\-–()x\d:\/]+$/i.test(t));
   if(toks.length&&toks.every(isChord)&&toks.some(t=>/^[A-Z]/.test(t))){
    const pos=[];L.replace(/\S+/g,(t,c)=>{if(isChord(t))pos.push({ch:t,c});return t});
@@ -1202,7 +1206,7 @@ function openPlayer(i){
  sLines.forEach((L,li)=>L&&L.forEach((g,gi)=>{if(g.ch){const inf=chordInfo(g.ch);sEv.push({li,gi,inf,beats:inf.beats||song.beats})}}));
  sCum=[0];sEv.forEach(e=>sCum.push(sCum[sCum.length-1]+e.beats));
  $('spTitle').textContent=song.title;$('spAuthor').textContent=song.author?'· '+song.author:'';
- $('spLyrics').innerHTML=sLines.map((L,li)=>L?`<div class="ln" data-l="${li}">${L.map((g,gi)=>`<span class="sg" data-l="${li}" data-g="${gi}"><span class="c">${g.ch?esc(chordInfo(g.ch).name):''}</span><span class="t">${esc(g.txt||' ')}</span></span>`).join('')}</div>`:'<div class="ln gap"></div>').join('');
+ $('spLyrics').innerHTML=sLines.map((L,li)=>L?`<div class="ln${L.inst?' inst':''}" data-l="${li}">${L.inst?`<span class="lab">${esc(L[0].txt)}</span>`:''}${L.map((g,gi)=>`<span class="sg" data-l="${li}" data-g="${gi}"><span class="c">${g.ch?esc(chordInfo(g.ch).name):''}</span><span class="t">${esc(g.txt||' ')}</span></span>`).join('')}</div>`:'<div class="ln gap"></div>').join('');
  $('spStrum').innerHTML=song.mode==='auto'?strumHTML(getPat(song.pat)):'';
  $('spCtl').innerHTML=song.mode==='auto'?'<button id="spGo" class="big">▶ Empezar</button>'
   :'<button id="spPrev" class="big" style="background:var(--card);color:var(--ink)">◀</button><button id="spFwd" class="big">Siguiente ▶</button>';
