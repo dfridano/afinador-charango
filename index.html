@@ -179,7 +179,7 @@ body.compact .sHead span{display:none}
  <button id="goNoMic" class="alt">Sin micrófono<small>para practicar con música de fondo</small></button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 42 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
+ <p style="font-size:14px;color:var(--dim)">versión 43 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
 </div>
 
 <div id="inst" class="seg"><button data-i="charango">Charango</button><button data-i="violao">Guitarra · Violão</button></div>
@@ -293,7 +293,9 @@ body.compact .sHead span{display:none}
    <div class="fld">Letra con acordes
     <div id="eChips" class="chips"></div>
     <button id="eInt" type="button" class="chip" style="margin:4px 0 8px">+ Interludio (donde está el cursor)</button>
+    <button id="eFix" type="button" class="chip" style="margin:0 0 8px 6px">✋ Acomodar acordes</button>
     <textarea id="eText" rows="12" spellcheck="false" autocapitalize="sentences"></textarea>
+    <div id="ePrevBox" class="hide"><p id="ePrevMsg" style="color:var(--dim);font-size:16px;margin:4px 0 8px">Tocá un acorde amarillo y después la palabra donde tiene que ir.</p><div id="ePrev" style="max-height:60vh;overflow-y:auto"></div></div>
    </div>
    <div class="help" style="display:flex;flex-direction:column;gap:8px">
     <b style="color:var(--ink);font-size:17px">Acordes automáticos</b>
@@ -1119,6 +1121,18 @@ renderPats();
 const renderEChips=()=>{$('eChips').innerHTML=DIC.map(c=>`<button class="chip" type="button">${c.n}</button>`).join('')};
 renderEChips();
 $('eInt').addEventListener('pointerdown',e=>e.preventDefault()); // no cierra el teclado
+let eLines=[],eMov=null;
+function eRender(){eLines=parseSong($('eText').value);$('ePrev').innerHTML=linesHTML(eLines)}
+function eFixMode(on){$('ePrevBox').classList.toggle('hide',!on);$('eText').classList.toggle('hide',on);$('eFix').textContent=on?'✎ Volver al texto':'✋ Acomodar acordes';eMov=null;if(on)eRender()}
+$('eFix').addEventListener('click',()=>eFixMode($('ePrevBox').classList.contains('hide')));
+$('ePrev').addEventListener('click',e=>{const g=e.target.closest('.sg');if(!g)return;const l=+g.dataset.l,gi=+g.dataset.g,c=e.target.closest('.c');
+ const msg=t=>$('ePrevMsg').textContent=t;
+ if(eMov){
+  if(l===eMov.li&&!(c&&gi===eMov.gi)){const r=moveChordIn($('eText').value,eLines,l,eMov.gi,tapOffset(eLines[l],gi,e));
+   if(r!=null){const top=$('ePrev').scrollTop;$('eText').value=r;eRender();$('ePrev').scrollTop=top;msg('Movido ✓  Seguí con otro, y al terminar tocá Guardar.')}}
+  else msg('Tocá un acorde amarillo y después la palabra donde tiene que ir.');
+  eMov=null;for(const x of $('ePrev').querySelectorAll('.c.mov'))x.classList.remove('mov');return}
+ if(c&&c.textContent.trim()&&!eLines[l].inst){eMov={li:l,gi};c.classList.add('mov');msg('Tocá la palabra (de esa línea) donde va '+c.textContent.trim())}});
 $('eInt').addEventListener('click',()=>{
  const ta=$('eText'),t=ta.value,pos=ta.selectionStart??t.length,ls=t.lastIndexOf('\n',pos-1)+1; // principio de la línea del cursor
  const r=prompt('¿Cuántos compases dura el interludio?\n(Contá 1-2-3 4-5-6 desde que termina la voz hasta que vuelve. En muchas zambas son 8.)\n\nSe agrega antes de la línea donde está el cursor.','8');
@@ -1135,7 +1149,7 @@ function openEditor(i){
  $('eTitle').value=s.title;$('eAuthor').value=s.author;$('eBpm').value=s.bpm;$('eBeats').value=String(s.beats);
  $('ePat').value=s.pat;$('eMode').value=s.mode;$('eText').value=s.text;$('eAutoMsg').textContent='';
  $('eEsq').value=s.esq||esqFrom(s.text)||store.get('esquema','Am E7 / E7 Am / Dm Am / E7 Am');
- $('eDel').classList.toggle('hide',i<0);showOnly('sEdit');$('pCa').scrollTop=0;
+ eFixMode(false);$('eDel').classList.toggle('hide',i<0);showOnly('sEdit');$('pCa').scrollTop=0;
 }
 $('eSave').addEventListener('click',()=>{
  const s={id:editIdx>=0?songs[editIdx].id:'s'+Date.now(),title:$('eTitle').value.trim()||'Sin título',author:$('eAuthor').value.trim(),
@@ -1204,12 +1218,13 @@ $('sRestoreGo').addEventListener('click',()=>{
 
 /* reproductor */
 let sPre=0,song=null,sLines=[],sEv=[],sCum=[],sCi=-1,sPlaying=false,sTimer=0,sRaf=0,sSlot=0,sNext=0,sQ=[];
+const linesHTML=L=>L.map((L,li)=>L?`<div class="ln${L.inst?' inst':''}" data-l="${li}">${L.inst?`<span class="lab">${esc(L[0].txt)}</span>`:''}${L.map((g,gi)=>`<span class="sg" data-l="${li}" data-g="${gi}"><span class="c">${g.ch?esc(chordInfo(g.ch).name):''}</span><span class="t">${esc(g.txt||' ')}</span></span>`).join('')}</div>`:'<div class="ln gap"></div>').join('');
 function openPlayer(i){
  song=songs[i];sLines=parseSong(song.text);sEv=[];
  sLines.forEach((L,li)=>L&&L.forEach((g,gi)=>{if(g.ch){const inf=chordInfo(g.ch);sEv.push({li,gi,inf,beats:inf.beats||song.beats})}}));
  sCum=[0];sEv.forEach(e=>sCum.push(sCum[sCum.length-1]+e.beats));
  $('spTitle').textContent=song.title;$('spAuthor').textContent=song.author?'· '+song.author:'';
- $('spLyrics').innerHTML=sLines.map((L,li)=>L?`<div class="ln${L.inst?' inst':''}" data-l="${li}">${L.inst?`<span class="lab">${esc(L[0].txt)}</span>`:''}${L.map((g,gi)=>`<span class="sg" data-l="${li}" data-g="${gi}"><span class="c">${g.ch?esc(chordInfo(g.ch).name):''}</span><span class="t">${esc(g.txt||' ')}</span></span>`).join('')}</div>`:'<div class="ln gap"></div>').join('');
+ $('spLyrics').innerHTML=linesHTML(sLines);
  $('spStrum').innerHTML=song.mode==='auto'?strumHTML(getPat(song.pat)):'';
  $('spCtl').innerHTML=song.mode==='auto'?'<button id="spGo" class="big">▶ Empezar</button>'
   :'<button id="spPrev" class="big" style="background:var(--card);color:var(--ink)">◀</button><button id="spFwd" class="big">Siguiente ▶</button>';
@@ -1237,36 +1252,28 @@ function songBeats(bi,n){
  const el=$('spBeats');if(el.children.length!==n)el.innerHTML='<i></i>'.repeat(n);
  [...el.children].forEach((d,k)=>d.classList.toggle('on',k<=bi));
 }
-// Mover acordes con el dedo: tocar un acorde (amarillo) y después la palabra de ESA línea donde tiene que ir.
-let mov=null;
-function movOff(msg){mov=null;for(const x of $('spLyrics').querySelectorAll('.c.mov'))x.classList.remove('mov');$('spCount').textContent=msg||''}
-function moveChord(li,gi,e){
- const segs=sLines[li],src=segs&&segs.src;if(src==null||segs.inst)return false;
- // posición (en letras) de la palabra tocada, dentro de la línea sin acordes
+// Mover acordes (en Editar → «Acomodar acordes»): devuelve el texto con el acorde gi de la línea li
+// movido a la palabra tocada (formato [Acorde] en esa línea), o null si no se pudo.
+function tapOffset(segs,gi,e){
  const P=segs.map(x=>x.txt).join(''),startOf=k=>segs.slice(0,k).reduce((a,x)=>a+x.txt.length,0);
  let off=startOf(gi);
  try{const r=document.caretRangeFromPoint&&document.caretRangeFromPoint(e.clientX,e.clientY);
   const t=e.target.closest('.sg')?.querySelector('.t');if(r&&t&&t.contains(r.startContainer))off+=r.startOffset}catch(x){}
  off=Math.min(off,P.length);while(off>0&&P[off-1]!==' ')off--;while(off<P.length&&P[off]===' ')off++;
- if(!/\S/.test(P.slice(off)))return false;
+ return /\S/.test(P.slice(off))?off:-1;
+}
+function moveChordIn(text,lines,li,from,off){
+ const segs=lines[li],src=segs&&segs.src;if(src==null||segs.inst||off<0)return null;
+ const P=segs.map(x=>x.txt).join(''),startOf=k=>segs.slice(0,k).reduce((a,x)=>a+x.txt.length,0);
  const ch=segs.map((x,k)=>x.ch?{ch:x.ch,pos:startOf(k),k}:null).filter(Boolean);
- const m=ch.find(c=>c.k===mov.gi);if(!m)return false;m.pos=off;
+ const m=ch.find(c=>c.k===from);if(!m)return null;m.pos=off;
  ch.sort((a,b)=>a.pos-b.pos||(a===m?1:-1));
  let line=P;for(let k=ch.length-1;k>=0;k--)line=line.slice(0,ch[k].pos)+'['+ch[k].ch+']'+line.slice(ch[k].pos);
- const raw=fixSplitChords(song.text).split('\n'),nx=raw[src+1];
+ const raw=fixSplitChords(text).split('\n'),nx=raw[src+1];
  const two=isChordLine(raw[src])&&!raw[src].includes('[')&&nx!=null&&nx.trim()&&!nx.includes('[')&&!isChordLine(nx);
- raw.splice(src,two?2:1,line.replace(/\s+$/,''));song.text=raw.join('\n');saveSongs();
- const top=$('spLyrics').scrollTop;openPlayer(songs.indexOf(song));$('spLyrics').scrollTop=top;
- return true;
+ raw.splice(src,two?2:1,line.replace(/\s+$/,''));return raw.join('\n');
 }
 $('spLyrics').addEventListener('click',e=>{const g=e.target.closest('.sg');if(!g||sPlaying)return;
- const c=e.target.closest('.c');
- if(mov){const l=+g.dataset.l;
-  if(c&&+g.dataset.g===mov.gi&&l===mov.li){movOff();return}
-  if(l===mov.li){const ok=moveChord(l,+g.dataset.g,e);movOff(ok?'Movido ✓':'');return}
-  movOff()}
- if(c&&c.textContent.trim()&&!sLines[+g.dataset.l].inst){mov={li:+g.dataset.l,gi:+g.dataset.g};c.classList.add('mov');
-  $('spCount').textContent='Tocá la palabra donde va '+c.textContent.trim();return}
  const l=+g.dataset.l,gi=+g.dataset.g;let k=sEv.findIndex(v=>v.li>l||(v.li===l&&v.gi>=gi));
  if(k<0)k=sEv.length-1;
  // si la palabra tocada no tiene acorde, vale el acorde que suena antes en ESA línea; si no hay, el primero que viene
