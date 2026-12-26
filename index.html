@@ -178,7 +178,7 @@ body.compact .sHead span{display:none}
  <button id="goNoMic" class="alt">Sin micrófono<small>para practicar con música de fondo</small></button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 40 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
+ <p style="font-size:14px;color:var(--dim)">versión 41 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
 </div>
 
 <div id="inst" class="seg"><button data-i="charango">Charango</button><button data-i="violao">Guitarra · Violão</button></div>
@@ -1083,6 +1083,8 @@ const saveSongs=()=>store.set('canciones',songs);
 // Canciones que trae la app: se suman una sola vez a la lista (si la borrás, no vuelve).
 // Sólo acordes, sin letra: la letra se pega desde el editor.
 const BUILTIN_SONGS=[
+ {id:'b-ojos-simple',title:'Ojos azules (simple)',author:'Huayno · versión simple: un acorde en cada golpe fuerte',bpm:70,beats:2,pat:'huayno',mode:'auto',
+  text:'Parte A (2 veces) · cada línea son 4 compases\nAm:4 C:2 E7:1 Am:1\n\nAm:4 C:2 E7:1 Am:1\n\nParte B (2 veces)\nF:2 C:2 E7:2 Am:2\n\nF:2 C:2 E7:2 Am:2\n\nParte A: Am todo el comienzo, C en la sílaba fuerte del medio, E7 justo antes del final y Am en la última sílaba fuerte.\nTodas las estrofas repiten A y B. Si un cambio te cae antes o después, cambiá el número (2 = un compás).'},
  {id:'b-ojos-azules',title:'Ojos azules',author:'Huayno · Gilberto Rojas (sólo acordes)',bpm:70,beats:4,pat:'huayno',mode:'auto',
   text:'Parte A (2 veces)\nAm C Am C E7 Am\n\nAm C Am C E7 Am\n\nParte B (2 veces)\nAm G C G C E7 Am\n\nAm G C G C E7 Am\n\nTodas las estrofas repiten A y B.\nPara la letra: tocá Editar y pegala con los acordes arriba (versión en La menor de LaCuerda).'},
  {id:'b-luna-tucumana',title:'Luna tucumana',author:'Zamba · Atahualpa Yupanqui (sólo acordes)',bpm:40,beats:2,pat:'zamba',mode:'auto',
