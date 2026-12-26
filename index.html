@@ -174,7 +174,7 @@ body.compact .sHead span{display:none}
  <button id="goNoMic" class="alt">Sin micrófono<small>para practicar con música de fondo</small></button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 37 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
+ <p style="font-size:14px;color:var(--dim)">versión 38 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
 </div>
 
 <div id="inst" class="seg"><button data-i="charango">Charango</button><button data-i="violao">Guitarra · Violão</button></div>
@@ -287,6 +287,7 @@ body.compact .sHead span{display:none}
    </div>
    <div class="fld">Letra con acordes
     <div id="eChips" class="chips"></div>
+    <button id="eInt" type="button" class="chip" style="margin:4px 0 8px">+ Interludio (donde está el cursor)</button>
     <textarea id="eText" rows="12" spellcheck="false" autocapitalize="sentences"></textarea>
    </div>
    <div class="help" style="display:flex;flex-direction:column;gap:8px">
@@ -308,7 +309,7 @@ body.compact .sHead span{display:none}
   </div>
   <!-- reproductor -->
   <div id="sPlay" class="hide">
-   <div class="sHead"><button id="spMenu" aria-label="Esconder el menú">▲</button><div><b id="spTitle"></b><span id="spAuthor"></span></div><button id="spInt" class="txt" aria-label="Agregar interludio antes de la línea marcada">+ Interludio</button><button id="spExit" aria-label="Salir">✕</button></div>
+   <div class="sHead"><button id="spMenu" aria-label="Esconder el menú">▲</button><div><b id="spTitle"></b><span id="spAuthor"></span></div><button id="spExit" aria-label="Salir">✕</button></div>
    <div class="sTop">
     <div class="sNow"><div id="spCount"></div><div id="spName">–</div><div id="spBeats"></div><div id="spStrum"></div></div>
     <div id="spDiag"></div>
@@ -1110,6 +1111,14 @@ let editIdx=-1;
 renderPats();
 const renderEChips=()=>{$('eChips').innerHTML=DIC.map(c=>`<button class="chip" type="button">${c.n}</button>`).join('')};
 renderEChips();
+$('eInt').addEventListener('pointerdown',e=>e.preventDefault()); // no cierra el teclado
+$('eInt').addEventListener('click',()=>{
+ const ta=$('eText'),t=ta.value,pos=ta.selectionStart??t.length,ls=t.lastIndexOf('\n',pos-1)+1; // principio de la línea del cursor
+ const r=prompt('¿Cuántos compases dura el interludio?\n(Contá 1-2-3 4-5-6 desde que termina la voz hasta que vuelve. En muchas zambas son 8.)\n\nSe agrega antes de la línea donde está el cursor.','8');
+ const n=parseInt(r,10);if(!(n>=1&&n<=32))return;
+ const line='Interludio: '+interludio(n,+$('eBeats').value||2),before=t.slice(0,ls);
+ const pre=!before?'':before.endsWith('\n\n')?'':before.endsWith('\n')?'\n':'\n\n';
+ ta.value=before+pre+line+'\n\n'+t.slice(ls);const c=(before+pre+line).length;ta.focus();ta.setSelectionRange(c,c)});
 $('eChips').addEventListener('pointerdown',e=>{if(e.target.closest('.chip'))e.preventDefault()}); // no cierra el teclado
 $('eChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;
  const ta=$('eText'),a=ta.selectionStart??ta.value.length,z=ta.selectionEnd??a,ins='['+b.textContent+']';
@@ -1248,18 +1257,7 @@ function interludio(n,u){
  const r=n%4,c=[];for(let k=0;k<Math.floor(n/4);k++)c.push(['Am',u],['Dm',u],['Am',u],['E7',u]);
  c[0][1]+=r*u;return c.map(x=>x[0]+':'+x[1]).join(' ');
 }
-$('spInt').addEventListener('click',()=>{
- if(!song||!sEv.length)return;stopSong();
- const ev=sEv[Math.max(0,sCi)],src=sLines[ev.li]&&sLines[ev.li].src;if(src==null)return;
- const r=prompt('¿Cuántos compases dura el interludio?\n(Contá 1-2-3 4-5-6 desde que termina la voz hasta que vuelve. En muchas zambas son 8.)\n\nSe agrega antes de la línea marcada.','8');
- const n=parseInt(r,10);if(!(n>=1&&n<=32))return;
- const u=song.beats||2,line='Interludio: '+interludio(n,u);
- const L=fixSplitChords(song.text).split('\n');
- const ins=[line,''];if(src>0&&L[src-1].trim())ins.unshift('');
- L.splice(src,0,...ins);song.text=L.join('\n');saveSongs();
- openPlayer(songs.indexOf(song));
- const k=sEv.findIndex(e=>(sLines[e.li][0].txt||'').startsWith('Interludio'));if(k>=0)setCi(k);
-});
+
 
 async function startSong(){
  if(!sEv.length)return;
