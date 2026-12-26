@@ -178,7 +178,7 @@ body.compact .sHead span{display:none}
  <button id="goNoMic" class="alt">Sin micrófono<small>para practicar con música de fondo</small></button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 39 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
+ <p style="font-size:14px;color:var(--dim)">versión 40 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
 </div>
 
 <div id="inst" class="seg"><button data-i="charango">Charango</button><button data-i="violao">Guitarra · Violão</button></div>
@@ -1120,7 +1120,7 @@ $('eInt').addEventListener('click',()=>{
  const ta=$('eText'),t=ta.value,pos=ta.selectionStart??t.length,ls=t.lastIndexOf('\n',pos-1)+1; // principio de la línea del cursor
  const r=prompt('¿Cuántos compases dura el interludio?\n(Contá 1-2-3 4-5-6 desde que termina la voz hasta que vuelve. En muchas zambas son 8.)\n\nSe agrega antes de la línea donde está el cursor.','8');
  const n=parseInt(r,10);if(!(n>=1&&n<=32))return;
- const line='Interludio: '+interludio(n,+$('eBeats').value||2),before=t.slice(0,ls);
+ const line='Interludio: '+interludio(n,+$('eBeats').value||2,tonoDe(t)),before=t.slice(0,ls);
  const pre=!before?'':before.endsWith('\n\n')?'':before.endsWith('\n')?'\n':'\n\n';
  ta.value=before+pre+line+'\n\n'+t.slice(ls);const c=(before+pre+line).length;ta.focus();ta.setSelectionRange(c,c)});
 $('eChips').addEventListener('pointerdown',e=>{if(e.target.closest('.chip'))e.preventDefault()}); // no cierra el teclado
@@ -1251,15 +1251,24 @@ $('spCtl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
  if(b.id==='spPrev')setCi(Math.max(0,sCi-1));
  if(b.id==='spGo'){if(sPlaying)stopSong();else startSong()}});
 $('spExit').addEventListener('click',()=>{stopSong();showList()});
-// Interludio: pregunta cuántos compases dura y arma una vuelta en La menor que termina en E7 (para volver a entrar en Am).
-// «compás» = los tiempos por acorde de la canción (en la zamba, 2 = 1 compás). Se inserta antes de la línea marcada.
-function interludio(n,u){
- const h=Math.max(1,Math.round(u/2));
- if(n===8)return `Am:${2*u} E7:${2*u} Am:${u} A7:${u} Dm:${h} Am:${u-h} E7:${u}`.replace(/ Am:0/,'');
- if(n<4)return n===1?`E7:${u}`:`Am:${(n-1)*u} E7:${u}`;
- // bloques de 4 compases (Am Dm Am E7); lo que sobra se suma al primer Am
- const r=n%4,c=[];for(let k=0;k<Math.floor(n/4);k++)c.push(['Am',u],['Dm',u],['Am',u],['E7',u]);
- c[0][1]+=r*u;return c.map(x=>x[0]+':'+x[1]).join(' ');
+// Interludio: arma una vuelta de n compases en el tono de la canción (la tónica sale del último acorde),
+// que termina en la dominante (V7) para volver a entrar. «compás» = tiempos por acorde (en la zamba, 2 = 1 compás).
+const NOTAS=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'],NIDX={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+function tonoDe(text){
+ const ch=[];parseSong(text).forEach(L=>L&&L.forEach(g=>{if(g.ch)ch.push(g.ch)}));
+ const m=(ch[ch.length-1]||'Am').match(CHRE);if(!m)return {r:9,menor:true};
+ const l=(LATROOT[m[1].toLowerCase()]||m[1].toUpperCase());let r=NIDX[l];if(m[2]==='#')r++;if(m[2]==='b')r--;
+ return {r:(r+12)%12,menor:/^(m|min|-|m7|m6)$/i.test(m[3]||'')};
+}
+function interludio(n,u,k={r:9,menor:true}){
+ const h=Math.max(1,Math.round(u/2)),q=k.menor?'m':'';
+ const A=(d,t)=>NOTAS[(k.r+d)%12]+t; // grado d (semitonos sobre la tónica) con tipo t
+ const I=A(0,q),V7=A(7,'7'),I7=A(0,'7'),IV=A(5,q);
+ let c;
+ if(n===8)c=[[I,2*u],[V7,2*u],[I,u],[I7,u],[IV,h],[I,u-h],[V7,u]];
+ else if(n<4)c=n===1?[[V7,u]]:[[I,(n-1)*u],[V7,u]];
+ else{c=[];for(let j=0;j<Math.floor(n/4);j++)c.push([I,u],[IV,u],[I,u],[V7,u]);c[0][1]+=(n%4)*u}
+ return c.filter(x=>x[1]>0).map(x=>x[0]+':'+x[1]).join(' ');
 }
 
 
