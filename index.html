@@ -179,7 +179,7 @@ body.compact .sHead span{display:none}
  <button id="goNoMic" class="alt">Sin micrófono<small>para practicar con música de fondo</small></button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 44 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
+ <p style="font-size:14px;color:var(--dim)">versión 45 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
 </div>
 
 <div id="inst" class="seg"><button data-i="charango">Charango</button><button data-i="violao">Guitarra · Violão</button></div>
@@ -1091,7 +1091,9 @@ const BUILTIN_SONGS=[
  {id:'b-ojos-azules',title:'Ojos azules',author:'Huayno · Gilberto Rojas (sólo acordes)',bpm:70,beats:4,pat:'huayno',mode:'auto',
   text:'Parte A (2 veces)\nAm C Am C E7 Am\n\nAm C Am C E7 Am\n\nParte B (2 veces)\nAm G C G C E7 Am\n\nAm G C G C E7 Am\n\nTodas las estrofas repiten A y B.\nPara la letra: tocá Editar y pegala con los acordes arriba (versión en La menor de LaCuerda).'},
  {id:'b-luna-tucumana',title:'Luna tucumana',author:'Zamba · Atahualpa Yupanqui (sólo acordes)',bpm:40,beats:2,pat:'zamba',mode:'auto',
-  text:'Estrofa (versos 3 y 4, 2 veces)\nAm E7\nE7 Am\n\nDm Am\nE7 Am:1 A7:1\n\nDm Am\nE7 Am\n\nEstribillo (2 veces)\nDm Am\nE7 Am:1 A7:1\n\nDm Am\nE7 Am\n\nCada acorde dura un compás (1-2-3 4-5-6). Todas las estrofas repiten este esquema.\nPara la letra: tocá Editar y pegala con los acordes arriba.'}
+  text:'Estrofa (versos 3 y 4, 2 veces)\nAm E7\nE7 Am\n\nDm Am\nE7 Am:1 A7:1\n\nDm Am\nE7 Am\n\nEstribillo (2 veces)\nDm Am\nE7 Am:1 A7:1\n\nDm Am\nE7 Am\n\nCada acorde dura un compás (1-2-3 4-5-6). Todas las estrofas repiten este esquema.\nPara la letra: tocá Editar y pegala con los acordes arriba.'},
+ {id:'b-solis-pizarro',title:'La Solís Pizarro (simple)',author:'Zamba · versión simple: sin el Sol, cada acorde un compás entero',bpm:40,beats:2,pat:'zamba',mode:'auto',esq:'F C / F E7 / Am',
+  text:'Estrofa (2 veces)\nF C\nF E7\nAm\nF E7\nAm\n\nEstribillo (2 veces)\nF E7\nAm\nC E7\nAm\n\nCada acorde dura un compás entero (1-2-3 4-5-6). Cuando te salga, se le agrega el Sol.\nPara la letra: tocá Editar y pegala; las estrofas usan el esquema F C / F E7 / Am.'}
 ];
 (()=>{const seen=store.get('cancionesVistas',[]);let add=false;
  for(const s of BUILTIN_SONGS)if(!seen.includes(s.id)){seen.push(s.id);if(!songs.some(x=>x.id===s.id)){songs.push(s);add=true}}
