@@ -179,7 +179,7 @@ body.compact .sHead span{display:none}
  <button id="goNoMic" class="alt">Sin micrófono<small>para practicar con música de fondo</small></button>
  <p>Afinador, detector de acordes, diccionario y práctica.</p>
  <p id="err"></p>
- <p style="font-size:14px;color:var(--dim)">versión 45 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
+ <p style="font-size:14px;color:var(--dim)">versión 46 · <button id="upd" style="background:none;border:0;color:var(--chord);font-size:14px;text-decoration:underline;padding:10px 4px">buscar actualización</button></p>
 </div>
 
 <div id="inst" class="seg"><button data-i="charango">Charango</button><button data-i="violao">Guitarra · Violão</button></div>
@@ -303,6 +303,10 @@ body.compact .sHead span{display:none}
     <input id="eEsq" spellcheck="false" autocapitalize="off" autocomplete="off" style="background:var(--bg,#14110f);color:var(--ink);border:2px solid #3a322b;border-radius:10px;font:inherit;font-size:17px;padding:10px;width:100%">
     <button id="eAuto" type="button" class="big" style="font-size:19px;padding:12px">♪ Poner los acordes en la letra</button>
     <span id="eAutoMsg"></span>
+    <b style="color:var(--ink);font-size:17px;margin-top:6px">Simplificar</b>
+    <span>Quita acordes de toda la canción (por ejemplo <code>G D</code>). El tiempo que duraban pasa al acorde de al lado, así la canción dura lo mismo; si quedan dos iguales seguidos, se juntan.</span>
+    <input id="eQuitar" spellcheck="false" autocapitalize="characters" autocomplete="off" placeholder="G D" style="background:var(--bg,#14110f);color:var(--ink);border:2px solid #3a322b;border-radius:10px;font:inherit;font-size:17px;padding:10px;width:100%">
+    <button id="eQuitarGo" type="button" style="background:#2f2823;border:0;border-radius:10px;font-size:18px;padding:12px;min-height:44px;color:var(--ink)">✂ Quitar esos acordes</button>
    </div>
    <details class="help"><summary>¿Cómo escribo los acordes?</summary>
     <p>Poné el acorde entre corchetes justo antes de la sílaba donde cambia:<br><code>[Am]Bajo la luna del [G]cerro</code></p>
@@ -1199,6 +1203,40 @@ function autoChords(text,esq){
  }
  return out.join('\n').replace(/^\n+|\n+$/g,'');
 }
+/* simplificar: saca acordes y les pasa su duración al vecino */
+function simplifyText(text,rm,B){
+ const tok=(ch,pos)=>{const inf=chordInfo(ch);return {n:inf.name,b:inf.beats||B,pos}};
+ const fix=T=>{const o=[];
+  T.forEach((t,k)=>{
+   if(rm.has(t.n)){const prev=o[o.length-1];if(prev){prev.b+=t.b;return}
+    const nx=T.slice(k+1).find(x=>!rm.has(x.n));if(nx){nx.b+=t.b;nx.pos=t.pos}return}
+   const prev=o[o.length-1];if(prev&&prev.n===t.n){prev.b+=t.b;return}
+   o.push(t)});
+  return o};
+ const lab=t=>t.n+(t.b!==B?':'+t.b:'');
+ return text.replace(/\r/g,'').split('\n').map(L=>{
+  if(L.includes('[')){
+   const T=[];let plain='';L.split(/\[([^\]]+)\]/).forEach((x,k)=>{if(k%2){if(isChord(x.trim()))T.push(tok(x.trim(),plain.length));else plain+='['+x+']'}else plain+=x});
+   if(!T.length)return L;
+   const o=fix(T);let r='',last=0;o.forEach(t=>{r+=plain.slice(last,t.pos)+'['+lab(t)+']';last=t.pos});return r+plain.slice(last);
+  }
+  if(!L.trim()||!isChordLine(L))return L;
+  const T=[];L.replace(/\S+/g,(x,c)=>{if(isChord(x))T.push(tok(x,c));return x});
+  const o=fix(T);let r='';
+  o.forEach(t=>{r=r.padEnd(Math.max(t.pos,r.length?r.length+1:0),' ')+lab(t)});return r;
+ }).join('\n');
+}
+$('eQuitarGo').addEventListener('click',()=>{
+ const rm=new Set($('eQuitar').value.split(/[\s,]+/).filter(isChord).map(x=>chordInfo(x).name));
+ if(!rm.size){$('eAutoMsg').textContent='Escribí los acordes a quitar, por ejemplo: G D';return}
+ $('eText').value=simplifyText($('eText').value,rm,+$('eBeats').value||4);
+ $('eAutoMsg').textContent='Listo, quité '+[...rm].join(' y ')+'. Revisalo y tocá Guardar.'});
+// una vez: copia simplificada (sin G ni D) de «La Solís» de Banana Cifras, si está en el teléfono
+(()=>{if(store.get('solisSimple1',false))return;
+ const src=songs.find(x=>/sol[ií]s/i.test(x.title||'')&&/banana/i.test(x.title||''));if(!src)return;
+ store.set('solisSimple1',true);
+ songs.push(Object.assign({},src,{id:'s'+Date.now(),title:'La Solís (simple, sin G ni D)',text:simplifyText(src.text,new Set(['G','D']),src.beats||4)}));
+ saveSongs()})();
 $('eAuto').addEventListener('click',()=>{
  const t=$('eText').value,esq=$('eEsq').value.trim();
  if(!esqLines(esq).length){$('eAutoMsg').textContent='Escribí los acordes, por ejemplo: Am E7 / E7 Am / Dm Am / E7 Am';return}
